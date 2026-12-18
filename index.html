@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>🎁 Pour toi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  :root { --gold: #ffd166; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  html, body { height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; touch-action: manipulation; }
+  body { color: #fff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  #app { position: fixed; inset: 0; overflow: hidden; background: #000; }
+  .scene { position: absolute; inset: 0; display: none; }
+  .scene.active { display: block; }
+
+  /* ---------- Scène 1 : le cadeau ---------- */
+  #scene-gift.active { display: grid; grid-template-rows: 20vh 1fr 11vh; justify-items: center; align-items: center; }
+  #phrase { font-size: clamp(18px, 6vh, 34px); font-weight: 700; text-align: center; padding: 0 12vw;
+            opacity: 0; pointer-events: none; text-shadow: 0 0 18px rgba(255, 209, 102, .35); }
+  #gift-wrap { height: 100%; max-height: 72vh; aspect-ratio: 200 / 230; cursor: pointer; touch-action: manipulation;
+               transform-origin: 50% 92%; will-change: transform;
+               filter: drop-shadow(0 0 calc(10px + 40px * var(--glow, 0)) rgba(255, 209, 102, calc(.15 + .6 * var(--glow, 0)))); }
+  #gift { width: 100%; height: 100%; display: block; overflow: visible; }
+  #tap-hint { color: rgba(255, 255, 255, .55); font-size: clamp(13px, 4.2vh, 18px); pointer-events: none;
+              animation: pulse 1.8s ease-in-out infinite; transition: opacity .5s; }
+  @keyframes pulse { 50% { opacity: .35; } }
+
+  /* ---------- Scène 2 & 3 : le voyage ---------- */
+  #photos { position: absolute; inset: 0; z-index: 1; }
+  .card { position: absolute; background: #f4f1ea; padding: 5px; border-radius: 4px;
+          box-shadow: 0 10px 28px rgba(0, 0, 0, .65); will-change: transform; }
+  .card img, .card .ph { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 2px; }
+  .ph { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+        font-size: 9vh; text-shadow: 0 2px 8px rgba(0, 0, 0, .4); }
+  .ph small { font-size: 12px; font-weight: 600; opacity: .85; letter-spacing: .05em; }
+  #veil { position: absolute; inset: 0; z-index: 2; pointer-events: none;
+          background: radial-gradient(ellipse 55% 60% at 50% 50%, rgba(0,0,0,.72) 0%, rgba(0,0,0,.45) 55%, rgba(0,0,0,.12) 100%); }
+  #title-pos { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5; pointer-events: none; }
+  #title { text-align: center; font-family: "Playfair Display", Georgia, "Times New Roman", serif; line-height: 1; white-space: nowrap;
+           text-shadow: 0 4px 30px rgba(0, 0, 0, .95), 0 2px 6px rgba(0, 0, 0, .9); }
+  #title .l1 { display: block; font-size: clamp(18px, 7.5vh, 42px); font-weight: 400; letter-spacing: .35em; padding-left: .35em;
+               text-transform: uppercase; margin-bottom: .18em; }
+  #title .l2 { display: block; font-size: clamp(42px, 22vh, 120px); font-weight: 900; }
+  #prep { display: inline-block; }
+  #place { display: inline-block; position: relative; pointer-events: none; touch-action: none; }
+  #place .word { display: inline-block; }
+  .shake-on #place { pointer-events: auto; cursor: grab; }
+  #place.grab { cursor: grabbing; }
+  #place.spring { transition: translate .55s cubic-bezier(.3, 1.6, .5, 1), rotate .55s cubic-bezier(.3, 1.6, .5, 1); }
+  #place.wiggle .word { animation: wiggle 1.6s ease-in-out infinite; }
+  @keyframes wiggle { 0%, 70%, 100% { transform: rotate(0); } 75% { transform: rotate(-5deg); } 85% { transform: rotate(5deg); } 92% { transform: rotate(-3deg); } }
+  #place.magic { color: var(--gold); text-shadow: 0 0 25px rgba(255, 209, 102, .9), 0 0 60px rgba(255, 160, 60, .6), 0 4px 30px rgba(0,0,0,.9); }
+  .final #title .l2 { color: #fff; }
+  .final #place { color: var(--gold); text-shadow: 0 0 30px rgba(255, 209, 102, .7), 0 4px 30px rgba(0, 0, 0, .95); }
+
+  #btn-dates { position: absolute; z-index: 6; top: 50%; transform: translateY(-50%);
+               right: calc(max(env(safe-area-inset-right), 12px) + 3vw);
+               font: 700 clamp(12px, 4vh, 16px)/1.25 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+               letter-spacing: .04em; color: #111; background: linear-gradient(180deg, #ffe39a, #ffc53d);
+               border: 0; border-radius: 14px; padding: 2.6vh 22px; width: clamp(130px, 19vw, 190px);
+               box-shadow: 0 6px 24px rgba(255, 197, 61, .35), 0 2px 0 #c98f00; cursor: pointer;
+               opacity: 0; pointer-events: none; transition: opacity .6s; touch-action: manipulation; }
+  #btn-dates.show { opacity: 1; pointer-events: auto; }
+  #btn-inner { display: block; }
+
+  #shake-hint { position: absolute; z-index: 6; top: calc(env(safe-area-inset-top) + 6vh); left: 0; right: 0; text-align: center;
+                pointer-events: none; opacity: 0; transition: opacity .8s; }
+  #shake-hint.show { opacity: 1; }
+  #shake-hint .main { font-size: clamp(16px, 6vh, 28px); font-style: italic; font-family: "Playfair Display", Georgia, serif; }
+  #shake-hint .sub { display: block; margin-top: 1.2vh; font-size: clamp(12px, 4vh, 16px); color: rgba(255,255,255,.6);
+                     opacity: 0; transition: opacity .8s; }
+  #shake-hint .sub.show { opacity: 1; }
+
+  #fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 20; }
+  #flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 30; }
+
+  /* ---------- Message "tourne ton téléphone" ---------- */
+  #rotate { position: fixed; inset: 0; z-index: 100; background: #000; display: none; flex-direction: column;
+            align-items: center; justify-content: center; gap: 28px; text-align: center; padding: 30px; }
+  .portrait #rotate { display: flex; }
+  #rotate .phone { width: 56px; height: 96px; border: 4px solid #fff; border-radius: 12px; position: relative;
+                   animation: turn 2.2s ease-in-out infinite; }
+  #rotate .phone::after { content: ""; position: absolute; bottom: 6px; left: 50%; width: 14px; height: 4px;
+                          margin-left: -7px; border-radius: 2px; background: #fff; }
+  @keyframes turn { 0%, 25% { transform: rotate(0); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+  #rotate p { font-size: 20px; font-weight: 600; line-height: 1.4; }
+  #rotate p span { display: block; font-size: 15px; font-weight: 400; color: rgba(255,255,255,.6); margin-top: 6px; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Scène 1 : le cadeau -->
+  <section id="scene-gift" class="scene active">
+    <div id="phrase"></div>
+    <div id="gift-wrap" role="button" aria-label="Ouvrir le cadeau">
+      <svg id="gift" viewBox="0 0 200 230" aria-hidden="true">
+        <defs>
+          <linearGradient id="gBox" x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0" stop-color="#9d0208"/><stop offset=".45" stop-color="#e63946"/><stop offset="1" stop-color="#8b0a12"/>
+          </linearGradient>
+          <linearGradient id="gLid" x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0" stop-color="#b5121b"/><stop offset=".45" stop-color="#f25c66"/><stop offset="1" stop-color="#a1101a"/>
+          </linearGradient>
+          <linearGradient id="gRib" x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0" stop-color="#b07d0c"/><stop offset=".5" stop-color="#ffe08a"/><stop offset="1" stop-color="#c8920e"/>
+          </linearGradient>
+          <linearGradient id="gBow" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" stop-color="#ffe9a8"/><stop offset="1" stop-color="#d49a0f"/>
+          </linearGradient>
+          <radialGradient id="gGlow">
+            <stop offset="0" stop-color="#fffbe6" stop-opacity="1"/>
+            <stop offset=".45" stop-color="#ffd166" stop-opacity=".85"/>
+            <stop offset="1" stop-color="#ffb703" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="gRay" x1="0" x2="0" y1="1" y2="0">
+            <stop offset="0" stop-color="#ffe9a8" stop-opacity=".9"/><stop offset="1" stop-color="#ffd166" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <ellipse cx="100" cy="216" rx="78" ry="7" fill="#ffd166" opacity=".08"/>
+        <g id="body">
+          <rect x="32" y="104" width="136" height="108" rx="6" fill="url(#gBox)"/>
+          <g fill="#fff" opacity=".14">
+            <circle cx="50" cy="130" r="3"/><circle cx="70" cy="160" r="2.5"/><circle cx="52" cy="192" r="3"/>
+            <circle cx="148" cy="128" r="2.5"/><circle cx="132" cy="168" r="3"/><circle cx="152" cy="196" r="2.5"/>
+            <circle cx="76" cy="122" r="2"/><circle cx="124" cy="146" r="2"/><circle cx="78" cy="200" r="2"/>
+          </g>
+          <rect x="90" y="104" width="20" height="108" fill="url(#gRib)"/>
+          <rect x="32" y="104" width="136" height="9" fill="#000" opacity=".22"/>
+        </g>
+        <g id="rays" opacity="0">
+          <polygon points="96,106 60,-10 80,-14" fill="url(#gRay)"/>
+          <polygon points="100,106 92,-20 108,-20" fill="url(#gRay)"/>
+          <polygon points="104,106 120,-14 140,-10" fill="url(#gRay)"/>
+          <polygon points="92,106 20,10 38,0" fill="url(#gRay)"/>
+          <polygon points="108,106 162,0 180,10" fill="url(#gRay)"/>
+        </g>
+        <ellipse id="glow" cx="100" cy="104" rx="74" ry="16" fill="url(#gGlow)" opacity="0"/>
+        <g id="lid">
+          <path d="M58 82 C 26 70, 30 34, 56 42 C 74 48, 90 68, 100 80 Z" fill="url(#gBow)"/>
+          <path d="M142 82 C 174 70, 170 34, 144 42 C 126 48, 110 68, 100 80 Z" fill="url(#gBow)"/>
+          <path d="M58 82 C 40 70, 44 52, 58 54 C 72 58, 88 70, 100 80 Z" fill="#b07d0c" opacity=".35"/>
+          <path d="M142 82 C 160 70, 156 52, 142 54 C 128 58, 112 70, 100 80 Z" fill="#b07d0c" opacity=".35"/>
+          <rect x="24" y="80" width="152" height="28" rx="5" fill="url(#gLid)"/>
+          <rect x="90" y="80" width="20" height="28" fill="url(#gRib)"/>
+          <ellipse cx="100" cy="79" rx="11" ry="8" fill="url(#gBow)"/>
+        </g>
+      </svg>
+    </div>
+    <div id="tap-hint">Appuie sur le cadeau</div>
+  </section>
+
+  <!-- Scène 2 & 3 : le voyage -->
+  <section id="scene-trip" class="scene">
+    <div id="photos"></div>
+    <div id="veil"></div>
+    <div id="title-pos">
+      <h1 id="title">
+        <span class="l1">Séjour</span>
+        <span class="l2"><span id="prep">en</span> <span id="place"><span class="word">Grèce</span></span></span>
+      </h1>
+    </div>
+    <button id="btn-dates" type="button"><span id="btn-inner">Voir les dates disponibles</span></button>
+    <div id="shake-hint">
+      <span class="main">Essaye peut-être de le secouer…</span>
+      <span class="sub">(ou attrape le mot « Grèce » avec ton doigt et secoue-le 😉)</span>
+    </div>
+  </section>
+
+  <canvas id="fx"></canvas>
+  <div id="flash"></div>
+</div>
+
+<div id="rotate">
+  <div class="phone"></div>
+  <p>Tourne ton téléphone 📱<span>(et mets le son 🔊)</span></p>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+/* ======================= RÉGLAGES ======================= */
+// Photos (chemins relatifs). Laisser vide = cartes provisoires.
+const PHOTOS_GRECE  = [];
+const PHOTOS_GRASSE = [];
+const NB_PROVISOIRES = 10;
+const CLICS_POUR_OUVRIR = 42;
+const PHRASES = {
+  7:  'Allez, encore !',
+  14: "Faudra bien finir par l'ouvrir…",
+  21: "Vas-y, on n'a que ça à faire nous 🙄",
+  28: 'Il est costaud ce papier cadeau hein',
+  35: 'Plus que quelques coups… normalement',
+};
+const SECOUSSES_NECESSAIRES = 8;
+/* ======================================================== */
+
+const $ = s => document.querySelector(s);
+const rnd = (a, b) => a + Math.random() * (b - a);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const app = $('#app'), giftWrap = $('#gift-wrap'), lid = $('#lid'), glow = $('#glow'), rays = $('#rays');
+const phraseEl = $('#phrase'), tapHint = $('#tap-hint');
+const sceneGift = $('#scene-gift'), sceneTrip = $('#scene-trip');
+const photosEl = $('#photos'), title = $('#title'), prep = $('#prep'), place = $('#place'), word = place.querySelector('.word');
+const btn = $('#btn-dates'), hint = $('#shake-hint'), hintSub = hint.querySelector('.sub'), flashEl = $('#flash');
+
+let state = 'gift';   // gift → opening → trip → shake → morph → final
+let clicks = 0, btnTaps = 0, cards = [];
+
+/* ---------- Orientation ---------- */
+let rotTimer;
+function checkOrientation(immediate) {
+  const portrait = window.innerHeight > window.innerWidth;
+  clearTimeout(rotTimer);
+  if (!portrait || immediate) document.body.classList.toggle('portrait', portrait);
+  else rotTimer = setTimeout(() => document.body.classList.toggle('portrait', window.innerHeight > window.innerWidth), 600);
+  if (!portrait) document.body.classList.remove('portrait');
+}
+checkOrientation(true);
+window.addEventListener('resize', () => { checkOrientation(false); fx.resize(); layout(); });
+
+/* ---------- Sons (synthétisés, pas de fichiers) ---------- */
+let ac = null, noiseBuf = null;
+function audio() {
+  try {
+    if (!ac) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+      ac = new AC();
+      noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (ac.state === 'suspended') ac.resume();
+  } catch (e) { return null; }
+  return ac;
+}
+function env(g, t, vol, dur) {
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+}
+function tone({ type = 'sine', f0 = 440, f1 = f0, dur = .2, vol = .3, delay = 0 }) {
+  const a = audio(); if (!a) return;
+  const t = a.currentTime + delay, o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t);
+  if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  env(g, t, vol, dur); o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + .05);
+}
+function noise({ dur = .2, vol = .3, type = 'lowpass', f0 = 1000, f1 = f0, q = 1, delay = 0 }) {
+  const a = audio(); if (!a) return;
+  const t = a.currentTime + delay, s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  s.buffer = noiseBuf; s.loop = true; f.type = type; f.Q.value = q;
+  f.frequency.setValueAtTime(f0, t); if (f1 !== f0) f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  env(g, t, vol, dur); s.connect(f).connect(g).connect(a.destination); s.start(t); s.stop(t + dur + .05);
+}
+const sfx = {
+  tap(p)   { tone({ f0: 170 + p * 80, f1: 60, dur: .14, vol: .55 }); noise({ type: 'bandpass', f0: 1800, dur: .07, vol: .18, q: .8 }); },
+  phrase() { tone({ type: 'triangle', f0: 660, f1: 990, dur: .16, vol: .14 }); },
+  rumble() { noise({ type: 'lowpass', f0: 120, f1: 400, dur: 1.0, vol: .5 }); tone({ type: 'sawtooth', f0: 40, f1: 90, dur: 1.0, vol: .12 }); },
+  boom()   { tone({ f0: 110, f1: 28, dur: 1.4, vol: .95 }); noise({ type: 'lowpass', f0: 3000, f1: 80, dur: 1.6, vol: .9 });
+             noise({ type: 'highpass', f0: 4000, dur: .25, vol: .25 }); },
+  btn()    { tone({ type: 'square', f0: 520, f1: 380, dur: .06, vol: .07 }); tone({ f0: 900, f1: 600, dur: .05, vol: .08, delay: .03 }); },
+  impact() { tone({ f0: 130, f1: 42, dur: .3, vol: .75 }); noise({ type: 'lowpass', f0: 700, f1: 120, dur: .25, vol: .45 }); },
+  rattle() { noise({ type: 'bandpass', f0: rnd(1800, 3200), dur: .07, vol: .22, q: 2 }); tone({ type: 'triangle', f0: rnd(200, 320), dur: .06, vol: .1 }); },
+  grab()   { tone({ type: 'triangle', f0: 300, f1: 450, dur: .08, vol: .1 }); },
+  whoosh() { noise({ type: 'bandpass', f0: 250, f1: 3500, dur: 1.1, vol: .4, q: 1.5 }); },
+  chime()  { [784, 988, 1175, 1568, 1976].forEach((f, i) => tone({ f0: f, dur: .9, vol: .16, delay: i * .07 })); },
+  pop()    { noise({ type: 'highpass', f0: 1500, dur: .12, vol: .55 }); tone({ f0: 900, f1: 180, dur: .12, vol: .25 }); },
+};
+// Débloquer le son iOS au premier contact
+['touchend', 'click'].forEach(ev => window.addEventListener(ev, () => audio(), { passive: true }));
+
+/* ---------- Effets (canvas) ---------- */
+const fx = (() => {
+  const cv = $('#fx'), c = cv.getContext('2d');
+  let parts = [], running = false, last = 0, W = 0, H = 0;
+  function resize() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = W * dpr; cv.height = H * dpr; c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function add(p) {
+    p.life0 = p.life; p.rot = p.rot ?? rnd(0, 6.28); p.vr = p.vr ?? rnd(-8, 8); p.drag = p.drag ?? .6; p.g = p.g ?? 600;
+    p.ph = rnd(0, 6.28); parts.push(p);
+    if (!running) { running = true; last = performance.now(); requestAnimationFrame(loop); }
+  }
+  function loop(t) {
+    const dt = Math.min(.05, (t - last) / 1000); last = t;
+    c.clearRect(0, 0, W, H);
+    for (const p of parts) {
+      p.vx *= 1 - p.drag * dt; p.vy *= 1 - p.drag * dt; p.vy += p.g * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; p.life -= dt; p.ph += dt * 9;
+      const a = Math.max(0, Math.min(1, p.life / Math.min(.5, p.life0 * .5)));
+      c.globalAlpha = a; c.fillStyle = p.color;
+      c.save(); c.translate(p.x, p.y); c.rotate(p.rot);
+      if (p.kind === 'rect') { c.scale(1, Math.cos(p.ph)); c.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); }
+      else if (p.kind === 'petal') { c.scale(Math.cos(p.ph * .6), 1); c.beginPath(); c.ellipse(0, 0, p.w, p.w * .55, 0, 0, 6.28); c.fill(); }
+      else if (p.kind === 'spark') { c.globalCompositeOperation = 'lighter'; c.beginPath(); c.arc(0, 0, p.w, 0, 6.28); c.fill(); c.globalCompositeOperation = 'source-over'; }
+      else { c.beginPath(); c.arc(0, 0, p.w, 0, 6.28); c.fill(); }
+      c.restore();
+    }
+    c.globalAlpha = 1;
+    parts = parts.filter(p => p.life > 0 && p.y < H + 60 && p.x > -80 && p.x < W + 80);
+    if (parts.length) requestAnimationFrame(loop); else { running = false; c.clearRect(0, 0, W, H); }
+  }
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const GIFT = ['#e63946', '#f25c66', '#9d0208', '#ffd166', '#ffe9a8', '#fff'];
+  const PARTY = ['#ff8fab', '#ffc8dd', '#b8a1ff', '#cdb4db', '#ffd166', '#ffffff', '#95e1d3', '#f72585'];
+  return {
+    resize,
+    sparkle(x, y, n) {
+      for (let i = 0; i < n; i++) add({ kind: 'spark', x: x + rnd(-40, 40), y: y + rnd(-6, 6), vx: rnd(-120, 120), vy: rnd(-380, -140),
+        g: 500, w: rnd(1.5, 3.5), color: pick(['#ffd166', '#fff3c4', '#ffb703']), life: rnd(.4, .8) });
+    },
+    explode(x, y) {
+      for (let i = 0; i < 190; i++) { const a = rnd(0, 6.28), s = rnd(250, 1100);
+        add({ kind: 'rect', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 200, g: 900, drag: 1.3, w: rnd(6, 16), h: rnd(4, 10), color: pick(GIFT), life: rnd(1.2, 2.4) }); }
+      for (let i = 0; i < 90; i++) { const a = rnd(0, 6.28), s = rnd(200, 800);
+        add({ kind: 'spark', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: 200, drag: 1.8, w: rnd(2, 5), color: pick(['#ffd166', '#fff', '#ffb703']), life: rnd(.5, 1.2) }); }
+    },
+    dust(x, y) {
+      for (let i = 0; i < 16; i++) add({ kind: 'dot', x: x + rnd(-50, 50), y, vx: rnd(-220, 220), vy: rnd(-180, -40), g: 260, drag: 2.5,
+        w: rnd(2, 6), color: pick(['#d9d2c5', '#bfb6a8', '#fff']), life: rnd(.4, .8) });
+    },
+    burst(x, y, n = 120, power = 900) {
+      for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), s = rnd(power * .25, power);
+        add({ kind: Math.random() < .3 ? 'petal' : 'rect', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 250, g: 520, drag: 1.6,
+          w: rnd(5, 11), h: rnd(4, 8), color: pick(PARTY), life: rnd(2, 3.6) }); }
+    },
+    cannon(x, y, dir) {
+      for (let i = 0; i < 90; i++) { const a = -Math.PI / 2 + dir * rnd(.15, .65), s = rnd(700, 1400);
+        add({ kind: Math.random() < .3 ? 'petal' : 'rect', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: 650, drag: 1.4,
+          w: rnd(5, 11), h: rnd(4, 8), color: pick(PARTY), life: rnd(2.5, 4) }); }
+    },
+    rain(n) {
+      for (let i = 0; i < n; i++) add({ kind: Math.random() < .4 ? 'petal' : 'rect', x: rnd(0, W), y: rnd(-60, -10), vx: rnd(-40, 40), vy: rnd(60, 160),
+        g: 40, drag: .3, w: rnd(5, 10), h: rnd(4, 7), color: pick(PARTY), life: rnd(4, 7), vr: rnd(-3, 3) });
+    },
+  };
+})();
+fx.resize();
+
+function flash(peak = .95, dur = 800) {
+  flashEl.animate([{ opacity: 0 }, { opacity: peak, offset: .08 }, { opacity: 0 }], { duration: dur, easing: 'ease-out' });
+}
+function jolt(px = 7) {
+  app.animate([{ transform: 'none' }, { transform: `translate(${rnd(-2, 2)}px, ${px}px)` }, { transform: `translate(${rnd(-2, 2)}px, ${-px * .4}px)` }, { transform: 'none' }],
+    { duration: 240, easing: 'ease-out' });
+}
+
+/* ======================= SCÈNE 1 : CADEAU ======================= */
+let lidCur = { lift: 0, tilt: 0 }, kick = 0;
+function setLid(lift, tilt) { lid.setAttribute('transform', `translate(0 ${-lift}) rotate(${-tilt} 176 108)`); }
+function lidLoop() {
+  if (state !== 'gift' && state !== 'opening') return;
+  const p = clicks / CLICS_POUR_OUVRIR;
+  const tLift = 30 * Math.pow(p, 1.4) + kick * 7, tTilt = 17 * Math.pow(p, 1.2) + kick * 4;
+  lidCur.lift += (tLift - lidCur.lift) * .25; lidCur.tilt += (tTilt - lidCur.tilt) * .25; kick *= .86;
+  setLid(lidCur.lift, lidCur.tilt);
+  glow.setAttribute('opacity', Math.min(1, p * 1.4).toFixed(3));
+  rays.setAttribute('opacity', Math.max(0, (p - .35) * 1.3).toFixed(3));
+  giftWrap.style.setProperty('--glow', p.toFixed(3));
+  requestAnimationFrame(lidLoop);
+}
+requestAnimationFrame(lidLoop);
+
+let phraseAnim;
+function showPhrase(txt) {
+  phraseEl.textContent = txt;
+  if (phraseAnim) phraseAnim.cancel();
+  phraseAnim = phraseEl.animate([
+    { opacity: 0, transform: 'scale(.6) translateY(10px)' },
+    { opacity: 1, transform: 'scale(1.08)', offset: .08 },
+    { opacity: 1, transform: 'scale(1)', offset: .14 },
+    { opacity: 1, transform: 'scale(1)', offset: .85 },
+    { opacity: 0, transform: 'scale(.95)' }], { duration: 3400, fill: 'forwards' });
+  sfx.phrase();
+}
+
+function onGiftTap(e) {
+  e.preventDefault();
+  if (state !== 'gift') return;
+  audio();
+  clicks++;
+  const p = clicks / CLICS_POUR_OUVRIR;
+  sfx.tap(p);
+  kick = 1;
+  const amp = 4 + p * 12;
+  giftWrap.animate([
+    { transform: 'none' },
+    { transform: `rotate(${-amp}deg) scale(.95)` },
+    { transform: `rotate(${amp * .8}deg) scale(1.04)` },
+    { transform: `rotate(${-amp * .45}deg)` },
+    { transform: `rotate(${amp * .2}deg)` },
+    { transform: 'none' }], { duration: 380, easing: 'ease-out' });
+  const r = giftWrap.getBoundingClientRect();
+  fx.sparkle(r.left + r.width / 2, r.top + r.height * .43, Math.round(2 + p * 12));
+  if (clicks === 1) { tapHint.style.animation = 'none'; tapHint.style.opacity = 0; }
+  if (PHRASES[clicks]) showPhrase(PHRASES[clicks]);
+  if (clicks >= CLICS_POUR_OUVRIR) openGift();
+}
+giftWrap.addEventListener('pointerdown', onGiftTap);
+
+async function openGift() {
+  state = 'opening';
+  if (phraseAnim) phraseAnim.cancel();
+  sfx.rumble();
+  const kf = [];
+  for (let i = 0; i < 16; i++) { const k = i / 15, a = 4 + k * 14;
+    kf.push({ transform: `translate(${rnd(-a, a)}px, ${rnd(-a, a) * .6}px) rotate(${rnd(-a, a) * .7}deg) scale(${1 + k * .12})` }); }
+  kf.push({ transform: 'scale(1.15)' });
+  kick = 3;
+  await giftWrap.animate(kf, { duration: 1000, easing: 'ease-in', fill: 'forwards' }).finished;
+  sfx.boom();
+  flash(1, 900);
+  const r = giftWrap.getBoundingClientRect();
+  giftWrap.style.visibility = 'hidden';
+  fx.explode(r.left + r.width / 2, r.top + r.height * .5);
+  jolt(14);
+  await wait(200);
+  showTrip();
+}
+
+/* ======================= SCÈNE 2 : GRÈCE ======================= */
+function placeholder(kind, i) {
+  const d = document.createElement('div'); d.className = 'ph';
+  const grads = kind === 'grece'
+    ? [['#0b4fa3', '#8ec5ff'], ['#1565c0', '#e3f2fd'], ['#0a2f6b', '#4fc3f7'], ['#2a7de1', '#ffffff']]
+    : [['#9d4edd', '#ffc8dd'], ['#f72585', '#ffd166'], ['#7b2cbf', '#e0aaff'], ['#ff8fab', '#fff1a8']];
+  const [a, b] = grads[i % grads.length];
+  d.style.background = `linear-gradient(${Math.round(rnd(0, 360))}deg, ${a}, ${b})`;
+  d.innerHTML = (kind === 'grece' ? '🏛️' : '🌸') + `<small>PHOTO ${kind === 'grece' ? 'GRÈCE' : 'GRASSE'} ${i + 1}</small>`;
+  return d;
+}
+function buildCollage(urls, kind) {
+  photosEl.innerHTML = '';
+  const list = urls.length ? urls : Array.from({ length: NB_PROVISOIRES }, () => null);
+  cards = list.map((u, i) => {
+    const el = document.createElement('div'); el.className = 'card';
+    if (u) { const img = new Image(); img.alt = ''; img.decoding = 'async'; img.src = u;
+             img.onerror = () => img.replaceWith(placeholder(kind, i)); el.appendChild(img); }
+    else el.appendChild(placeholder(kind, i));
+    photosEl.appendChild(el);
+    return { el, rot: rnd(-7, 7), jx: rnd(-.07, .07), jy: rnd(-.07, .07), fallen: false };
+  });
+  // ordre d'affichage aléatoire (superpositions naturelles)
+  cards.slice().sort(() => Math.random() - .5).forEach((c, i) => c.el.style.zIndex = i + 1);
+  layout();
+}
+function layout() {
+  if (!cards.length) return;
+  const W = window.innerWidth, H = window.innerHeight, n = cards.length;
+  const cols = Math.max(1, Math.round(Math.sqrt(n * W / H))), rows = Math.ceil(n / cols), ch = H / rows;
+  cards.forEach((c, i) => {
+    const row = Math.floor(i / cols), col = i % cols;
+    const inRow = row === rows - 1 ? n - row * cols : cols, cw = W / inRow;
+    const w = cw * 1.12, h = ch * 1.14;
+    const x = col * cw + cw / 2 - w / 2 + c.jx * cw, y = row * ch + ch / 2 - h / 2 + c.jy * ch;
+    Object.assign(c.el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+    c.base = `rotate(${c.rot}deg)`;
+    if (!c.fallen) c.el.style.transform = c.base;
+  });
+}
+function popInCards(stagger = 70) {
+  const order = cards.slice().sort(() => Math.random() - .5);
+  order.forEach((c, i) => c.el.animate([
+    { transform: `${c.base} scale(0) rotate(${rnd(-40, 40)}deg)`, opacity: 0 },
+    { transform: `${c.base} scale(1.08)`, opacity: 1, offset: .7 },
+    { transform: `${c.base} scale(1)`, opacity: 1 }],
+    { duration: 600, delay: i * stagger, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' }));
+  return order.length * stagger + 600;
+}
+
+async function showTrip() {
+  sceneGift.classList.remove('active');
+  sceneTrip.classList.add('active');
+  buildCollage(PHOTOS_GRECE, 'grece');
+  popInCards(60);
+  title.animate([
+    { transform: 'scale(.4)', opacity: 0, filter: 'blur(12px)' },
+    { transform: 'scale(1.06)', opacity: 1, filter: 'blur(0)', offset: .7 },
+    { transform: 'scale(1)', opacity: 1, filter: 'blur(0)' }],
+    { duration: 900, delay: 250, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' });
+  await wait(1700);
+  btn.classList.add('show');
+  state = 'trip';
+}
+
+function pressButton() {
+  btn.animate([
+    { transform: 'translateY(-50%) scale(1)' },
+    { transform: 'translateY(-50%) scale(1.16)', offset: .35 },
+    { transform: 'translateY(-50%) scale(.9)', offset: .7 },
+    { transform: 'translateY(-50%) scale(1)' }], { duration: 420, easing: 'ease-in-out' });
+}
+
+function dropCard() {
+  const left = cards.filter(c => !c.fallen);
+  if (!left.length) return;
+  const c = left[Math.floor(Math.random() * left.length)];
+  c.fallen = true;
+  const r = c.el.getBoundingClientRect(), H = window.innerHeight;
+  const fall = Math.max(40, H - r.bottom + r.height * .2), spin = rnd(-28, 28), D = 1150;
+  c.el.style.zIndex = 1000;
+  const a = c.el.animate([
+    { transform: `translateY(0) ${c.base}`, easing: 'cubic-bezier(.55,0,1,.55)' },
+    { transform: `translateY(${fall}px) rotate(${spin}deg) ${c.base}`, offset: .55, easing: 'ease-out' },
+    { transform: `translateY(${fall - 24}px) rotate(${spin * 1.25}deg) ${c.base}`, offset: .68, easing: 'ease-in' },
+    { transform: `translateY(${fall}px) rotate(${spin * 1.1}deg) ${c.base}`, offset: .8, opacity: 1 },
+    { transform: `translateY(${fall + 70}px) rotate(${spin * 1.1}deg) ${c.base}`, opacity: 0 }],
+    { duration: D, fill: 'forwards' });
+  setTimeout(() => { sfx.impact(); jolt(6); fx.dust(r.left + r.width / 2, H - 4); }, D * .55);
+  a.onfinish = () => c.el.remove();
+}
+
+btn.addEventListener('click', () => {
+  if (state !== 'trip') return;
+  audio(); sfx.btn(); pressButton();
+  btnTaps++;
+  if (btnTaps === 1) return;                       // 1er appui : rien ne se passe 😏
+  if (cards.some(c => !c.fallen)) { dropCard(); return; }
+  startShake();                                     // plus de photos : on passe au secouage
+});
+
+/* ======================= SECOUAGE ======================= */
+let energy = 0, lastHit = 0, subTimer, motionOn = false;
+function startShake() {
+  state = 'shake';
+  btn.classList.remove('show');
+  hint.classList.add('show');
+  sceneTrip.classList.add('shake-on');
+  sfx.phrase();
+  requestMotion();                                  // doit rester dans le geste de l'utilisateur (iOS)
+  subTimer = setTimeout(showSub, 7000);
+}
+function showSub() { if (state !== 'shake') return; hintSub.classList.add('show'); place.classList.add('wiggle'); }
+function requestMotion() {
+  const DME = window.DeviceMotionEvent;
+  if (!DME) { showSub(); return; }
+  if (typeof DME.requestPermission === 'function') {
+    DME.requestPermission().then(res => res === 'granted' ? listenMotion() : showSub()).catch(showSub);
+  } else listenMotion();
+}
+function listenMotion() { if (!motionOn) { motionOn = true; window.addEventListener('devicemotion', onMotion); } }
+function onMotion(e) {
+  if (state !== 'shake') return;
+  let mag;
+  const a = e.acceleration;
+  if (a && a.x != null) mag = Math.hypot(a.x, a.y, a.z || 0);
+  else { const g = e.accelerationIncludingGravity; if (!g || g.x == null) return; mag = Math.abs(Math.hypot(g.x, g.y, g.z || 0) - 9.81); }
+  if (mag > 13) hit(1);
+}
+function hit(amount) {
+  if (state !== 'shake') return;
+  const now = performance.now();
+  if (now - lastHit < 110) return;
+  lastHit = now; energy += amount;
+  sfx.rattle();
+  const k = Math.min(1, energy / SECOUSSES_NECESSAIRES), a = 6 + k * 10;
+  word.animate([{ transform: 'none' }, { transform: `translate(${rnd(-a, a)}px, ${rnd(-a, a) * .5}px) rotate(${rnd(-a, a) * .6}deg)` }, { transform: 'none' }],
+    { duration: 160 });
+  if (!drag) place.style.rotate = `${(Math.random() < .5 ? -1 : 1) * k * 9}deg`;   // le mot se « décroche » petit à petit
+  if (energy >= SECOUSSES_NECESSAIRES) morph();
+}
+
+// Plan B : attraper le mot avec le doigt et le secouer
+let drag = null;
+place.addEventListener('pointerdown', e => {
+  if (state !== 'shake') return;
+  e.preventDefault();
+  audio(); sfx.grab();
+  place.classList.remove('spring', 'wiggle');
+  place.setPointerCapture(e.pointerId);
+  place.classList.add('grab');
+  drag = { sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, dx: 0, dy: 0, ax: 0, ay: 0 };
+});
+place.addEventListener('pointermove', e => {
+  if (!drag || state !== 'shake') return;
+  const mx = e.clientX - drag.lx, my = e.clientY - drag.ly;
+  drag.lx = e.clientX; drag.ly = e.clientY;
+  const axis = (m, dKey, aKey) => {
+    if (!drag || Math.abs(m) < 1) return;
+    const d = Math.sign(m);
+    if (d !== drag[dKey]) { const big = Math.abs(drag[aKey]) > 22; drag[dKey] = d; drag[aKey] = m; if (big) hit(1); return; }
+    drag[aKey] += m;
+  };
+  axis(mx, 'dx', 'ax'); axis(my, 'dy', 'ay');
+  if (!drag) return;
+  place.style.translate = `${e.clientX - drag.sx}px ${e.clientY - drag.sy}px`;
+  place.style.rotate = `${Math.max(-30, Math.min(30, mx * 1.6))}deg`;
+});
+function release() {
+  if (!drag) return;
+  drag = null; place.classList.remove('grab');
+  place.classList.add('spring');
+  place.style.translate = '0px 0px'; place.style.rotate = '0deg';
+}
+place.addEventListener('pointerup', release);
+place.addEventListener('pointercancel', release);
+
+/* ======================= SCÈNE 3 : GRASSE ======================= */
+async function morph() {
+  if (state === 'morph' || state === 'final') return;
+  state = 'morph';
+  drag = null;
+  clearTimeout(subTimer);
+  window.removeEventListener('devicemotion', onMotion);
+  hint.classList.remove('show');
+  sceneTrip.classList.remove('shake-on');
+  place.classList.remove('grab', 'wiggle');
+  place.classList.add('spring');
+  place.style.translate = '0px 0px'; place.style.rotate = '0deg';
+  await wait(450);
+
+  sfx.whoosh();
+  place.classList.add('magic');
+  prep.animate([{ transform: 'rotateX(0)' }, { transform: 'rotateX(90deg)' }], { duration: 250, fill: 'forwards' }).finished
+    .then(() => { prep.textContent = 'à'; prep.animate([{ transform: 'rotateX(90deg)' }, { transform: 'rotateX(0)' }], { duration: 300, fill: 'forwards' }); });
+
+  const target = 'Grasse', greek = 'ΓΡΑΣΕΔΘΛΞΠΣΦΨΩαβγδεζηθλμξπσφψω';
+  const D = 1500, t0 = performance.now();
+  await new Promise(res => {
+    const step = () => {
+      const k = (performance.now() - t0) / D;
+      if (k >= 1) { word.textContent = target; return res(); }
+      const settled = Math.floor(k * (target.length + 1));
+      let s = '';
+      for (let i = 0; i < target.length; i++) s += i < settled ? target[i] : greek[Math.floor(Math.random() * greek.length)];
+      word.textContent = s;
+      word.style.transform = `scale(${1 + Math.sin(k * Math.PI) * .12})`;
+      setTimeout(step, 55);
+    };
+    step();
+  });
+  word.style.transform = '';
+  finale();
+}
+
+async function finale() {
+  state = 'final';
+  sfx.pop(); sfx.chime();
+  flash(.85, 700);
+  place.classList.remove('magic');
+  sceneTrip.classList.add('final');
+  buildCollage(PHOTOS_GRASSE, 'grasse');
+  popInCards(80);
+  word.animate([{ transform: 'scale(1.5)' }, { transform: 'scale(.92)', offset: .6 }, { transform: 'scale(1)' }],
+    { duration: 700, easing: 'cubic-bezier(.2,.8,.3,1)' });
+  const W = window.innerWidth, H = window.innerHeight;
+  fx.burst(W / 2, H / 2, 160, 1000);
+  setTimeout(() => { fx.cannon(0, H, 1); fx.cannon(W, H, -1); sfx.pop(); }, 350);
+  for (let i = 0; i < 14; i++) setTimeout(() => fx.rain(10), 800 + i * 350);
+}
+// Après la fin : chaque appui fait des confettis
+app.addEventListener('pointerdown', e => {
+  if (state !== 'final') return;
+  audio(); sfx.pop(); fx.burst(e.clientX, e.clientY, 50, 650);
+});
+
+/* ---------- Préchargement des photos ---------- */
+[...PHOTOS_GRECE, ...PHOTOS_GRASSE].forEach(u => { const i = new Image(); i.src = u; });
+
+/* ---------- Raccourcis de test : #grece  #secoue  #grasse ---------- */
+const jump = location.hash.slice(1);
+if (jump) {
+  sceneGift.classList.remove('active'); sceneTrip.classList.add('active');
+  if (jump === 'grece') { buildCollage(PHOTOS_GRECE, 'grece'); btn.classList.add('show'); state = 'trip'; }
+  if (jump === 'secoue') { state = 'trip'; btnTaps = 1; btn.classList.add('show'); }
+  if (jump === 'grasse') { prep.textContent = 'à'; word.textContent = 'Grasse'; finale(); }
+}
+})();
+</script>
+</body>
+</html>
