@@ -14,7 +14,7 @@
   :root { --gold: #ffd166; }
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent;
       -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-  html, body { background: #000; overflow-x: hidden; touch-action: manipulation; }
+  html, body { background: #000; overflow-x: hidden; touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   #spacer { height: calc(100vh + 400px); }
   body { color: #fff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
   #app { position: fixed; inset: 0; overflow: hidden; background: #000; }
@@ -231,32 +231,62 @@ const btn = $('#btn-dates'), hint = $('#shake-hint'), hintSub = hint.querySelect
 let state = 'gift';   // gift → opening → trip → shake → morph → final
 let clicks = 0, btnTaps = 0, cards = [];
 
+/* ---------- Tailles : on mesure l'écran réel (#app), jamais la vue zoomée de Safari ---------- */
+const VW = () => app.clientWidth || window.innerWidth;
+const VH = () => app.clientHeight || window.innerHeight;
+
 /* ---------- Orientation ---------- */
 let rotTimer;
 function checkOrientation(immediate) {
-  const portrait = window.innerHeight > window.innerWidth;
+  const portrait = VH() > VW();
   clearTimeout(rotTimer);
   if (!portrait || immediate) document.body.classList.toggle('portrait', portrait);
-  else rotTimer = setTimeout(() => document.body.classList.toggle('portrait', window.innerHeight > window.innerWidth), 600);
-  if (!portrait) document.body.classList.remove('portrait');
+  else rotTimer = setTimeout(() => document.body.classList.toggle('portrait', VH() > VW()), 600);
 }
 checkOrientation(true);
-function setVh() { document.documentElement.style.setProperty('--vh', (window.innerHeight / 100) + 'px'); }
+function setVh() { document.documentElement.style.setProperty('--vh', (VH() / 100) + 'px'); }
+function refreshSizes() { setVh(); fx.resize(); layout(); }
 setVh();
-window.addEventListener('resize', () => { setVh(); checkOrientation(false); fx.resize(); layout(); });
+window.addEventListener('resize', () => { checkOrientation(false); refreshSizes(); });
+
+/* ---------- Verrouillage : ni zoom, ni déplacement, une fois le cadrage validé ---------- */
+let locked = false, lastTouchEnd = 0;
+const blockIfLocked = e => { if (locked) e.preventDefault(); };
+['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, blockIfLocked, { passive: false }));
+document.addEventListener('touchmove', blockIfLocked, { passive: false });
+document.addEventListener('touchend', e => {          // empêche le zoom par double appui rapide
+  if (locked && e.timeStamp - lastTouchEnd < 450 && !(e.target.closest && e.target.closest('#btn-dates'))) e.preventDefault();
+  lastTouchEnd = e.timeStamp;
+}, { passive: false });
+document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
 
 /* ---------- Astuce plein écran : faire défiler la page cache les barres de Safari ---------- */
-const fsEl = $('#fs');
-let introDone = false;
+const fsEl = $('#fs'), fsMsg = fsEl.querySelector('p');
+let introDone = false, scrollStop;
+function resetZoom() {
+  const m = document.querySelector('meta[name=viewport]'), c = m.content;
+  m.content = c + ', minimum-scale=1';
+  setTimeout(() => { m.content = c; }, 50);
+}
 function endIntro() {
   if (introDone) return;
-  introDone = true;
+  const vv = window.visualViewport;
+  if (vv && (vv.scale > 1.03 || vv.scale < .97)) {     // la page est zoomée : on ne démarre pas
+    fsMsg.textContent = 'Dézoome avec deux doigts 🤏 puis touche l\'écran';
+    resetZoom();
+    return;
+  }
+  introDone = true; locked = true;
+  refreshSizes();
   fsEl.classList.add('gone');
-  setTimeout(setVh, 400);
-  // Plus aucun défilement ensuite : les barres restent cachées
-  document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+  setTimeout(refreshSizes, 400); setTimeout(refreshSizes, 1200);
 }
-window.addEventListener('scroll', () => { setVh(); if (window.scrollY > 40) endIntro(); }, { passive: true });
+// On attend la fin du glissement avant de vérifier le cadrage et de verrouiller
+window.addEventListener('scroll', () => {
+  if (introDone) return;
+  clearTimeout(scrollStop);
+  if (window.scrollY > 40) scrollStop = setTimeout(endIntro, 350);
+}, { passive: true });
 fsEl.addEventListener('click', () => { audio(); endIntro(); });
 
 /* ---------- Sons (synthétisés, pas de fichiers) ---------- */
@@ -318,7 +348,7 @@ const fx = (() => {
   let parts = [], running = false, last = 0, W = 0, H = 0;
   function resize() {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    W = window.innerWidth; H = window.innerHeight;
+    W = VW(); H = VH();
     cv.width = W * dpr; cv.height = H * dpr; c.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
   function add(p) {
@@ -491,7 +521,7 @@ function buildCollage(urls, kind) {
 }
 function layout() {
   if (!cards.length) return;
-  const W = window.innerWidth, H = window.innerHeight, n = cards.length;
+  const W = VW(), H = VH(), n = cards.length;
   const cols = Math.max(1, Math.round(Math.sqrt(n * W / H))), rows = Math.ceil(n / cols), ch = H / rows;
   cards.forEach((c, i) => {
     const row = Math.floor(i / cols), col = i % cols;
@@ -541,7 +571,7 @@ function dropCard() {
   if (!left.length) return;
   const c = left[Math.floor(Math.random() * left.length)];
   c.fallen = true;
-  const r = c.el.getBoundingClientRect(), H = window.innerHeight;
+  const r = c.el.getBoundingClientRect(), H = VH();
   const fall = Math.max(40, H - r.bottom + r.height * .2), spin = rnd(-28, 28), D = 1150;
   c.el.style.zIndex = 1000;
   const a = c.el.animate([
@@ -688,7 +718,7 @@ async function finale() {
   popInCards(80);
   word.animate([{ transform: 'scale(1.5)' }, { transform: 'scale(.92)', offset: .6 }, { transform: 'scale(1)' }],
     { duration: 700, easing: 'cubic-bezier(.2,.8,.3,1)' });
-  const W = window.innerWidth, H = window.innerHeight;
+  const W = VW(), H = VH();
   fx.burst(W / 2, H / 2, 160, 1000);
   setTimeout(() => { fx.cannon(0, H, 1); fx.cannon(W, H, -1); sfx.pop(); }, 350);
   for (let i = 0; i < 14; i++) setTimeout(() => fx.rain(10), 800 + i * 350);
