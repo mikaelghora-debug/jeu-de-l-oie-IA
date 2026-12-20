@@ -14,21 +14,22 @@
   :root { --gold: #ffd166; }
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent;
       -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-  html, body { height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; touch-action: manipulation; }
+  html, body { background: #000; overflow-x: hidden; touch-action: manipulation; }
+  #spacer { height: calc(100vh + 400px); }
   body { color: #fff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
   #app { position: fixed; inset: 0; overflow: hidden; background: #000; }
   .scene { position: absolute; inset: 0; display: none; }
   .scene.active { display: block; }
 
   /* ---------- Scène 1 : le cadeau ---------- */
-  #scene-gift.active { display: grid; grid-template-rows: 20vh 1fr 11vh; justify-items: center; align-items: center; }
-  #phrase { font-size: clamp(18px, 6vh, 34px); font-weight: 700; text-align: center; padding: 0 12vw;
+  #scene-gift.active { display: grid; grid-template-rows: calc(20 * var(--vh, 1vh)) 1fr calc(11 * var(--vh, 1vh)); justify-items: center; align-items: center; }
+  #phrase { font-size: clamp(18px, calc(6 * var(--vh, 1vh)), 34px); font-weight: 700; text-align: center; padding: 0 12vw;
             opacity: 0; pointer-events: none; text-shadow: 0 0 18px rgba(255, 209, 102, .35); }
-  #gift-wrap { height: 100%; max-height: 72vh; aspect-ratio: 200 / 230; cursor: pointer; touch-action: manipulation;
+  #gift-wrap { height: 100%; max-height: calc(72 * var(--vh, 1vh)); aspect-ratio: 200 / 230; cursor: pointer; touch-action: manipulation;
                transform-origin: 50% 92%; will-change: transform;
                filter: drop-shadow(0 0 calc(10px + 40px * var(--glow, 0)) rgba(255, 209, 102, calc(.15 + .6 * var(--glow, 0)))); }
   #gift { width: 100%; height: 100%; display: block; overflow: visible; }
-  #tap-hint { color: rgba(255, 255, 255, .55); font-size: clamp(13px, 4.2vh, 18px); pointer-events: none;
+  #tap-hint { color: rgba(255, 255, 255, .55); font-size: clamp(13px, calc(4.2 * var(--vh, 1vh)), 18px); pointer-events: none;
               animation: pulse 1.8s ease-in-out infinite; transition: opacity .5s; }
   @keyframes pulse { 50% { opacity: .35; } }
 
@@ -38,16 +39,16 @@
           box-shadow: 0 10px 28px rgba(0, 0, 0, .65); will-change: transform; }
   .card img, .card .ph { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 2px; }
   .ph { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-        font-size: 9vh; text-shadow: 0 2px 8px rgba(0, 0, 0, .4); }
+        font-size: calc(9 * var(--vh, 1vh)); text-shadow: 0 2px 8px rgba(0, 0, 0, .4); }
   .ph small { font-size: 12px; font-weight: 600; opacity: .85; letter-spacing: .05em; }
   #veil { position: absolute; inset: 0; z-index: 2; pointer-events: none;
           background: radial-gradient(ellipse 55% 60% at 50% 50%, rgba(0,0,0,.72) 0%, rgba(0,0,0,.45) 55%, rgba(0,0,0,.12) 100%); }
   #title-pos { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5; pointer-events: none; }
   #title { text-align: center; font-family: "Playfair Display", Georgia, "Times New Roman", serif; line-height: 1; white-space: nowrap;
            text-shadow: 0 4px 30px rgba(0, 0, 0, .95), 0 2px 6px rgba(0, 0, 0, .9); }
-  #title .l1 { display: block; font-size: clamp(18px, 7.5vh, 42px); font-weight: 400; letter-spacing: .35em; padding-left: .35em;
+  #title .l1 { display: block; font-size: clamp(18px, calc(7.5 * var(--vh, 1vh)), 42px); font-weight: 400; letter-spacing: .35em; padding-left: .35em;
                text-transform: uppercase; margin-bottom: .18em; }
-  #title .l2 { display: block; font-size: clamp(42px, 22vh, 120px); font-weight: 900; }
+  #title .l2 { display: block; font-size: clamp(42px, calc(22 * var(--vh, 1vh)), 120px); font-weight: 900; }
   #prep { display: inline-block; }
   #place { display: inline-block; position: relative; pointer-events: none; touch-action: none; }
   #place .word { display: inline-block; }
@@ -62,19 +63,19 @@
 
   #btn-dates { position: absolute; z-index: 6; top: 50%; transform: translateY(-50%);
                right: calc(max(env(safe-area-inset-right), 12px) + 3vw);
-               font: 700 clamp(12px, 4vh, 16px)/1.25 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+               font: 700 clamp(12px, calc(4 * var(--vh, 1vh)), 16px)/1.25 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
                letter-spacing: .04em; color: #111; background: linear-gradient(180deg, #ffe39a, #ffc53d);
-               border: 0; border-radius: 14px; padding: 2.6vh 22px; width: clamp(130px, 19vw, 190px);
+               border: 0; border-radius: 14px; padding: calc(2.6 * var(--vh, 1vh)) 22px; width: clamp(130px, 19vw, 190px);
                box-shadow: 0 6px 24px rgba(255, 197, 61, .35), 0 2px 0 #c98f00; cursor: pointer;
                opacity: 0; pointer-events: none; transition: opacity .6s; touch-action: manipulation; }
   #btn-dates.show { opacity: 1; pointer-events: auto; }
   #btn-inner { display: block; }
 
-  #shake-hint { position: absolute; z-index: 6; top: calc(env(safe-area-inset-top) + 6vh); left: 0; right: 0; text-align: center;
+  #shake-hint { position: absolute; z-index: 6; top: calc(env(safe-area-inset-top) + calc(6 * var(--vh, 1vh))); left: 0; right: 0; text-align: center;
                 pointer-events: none; opacity: 0; transition: opacity .8s; }
   #shake-hint.show { opacity: 1; }
-  #shake-hint .main { font-size: clamp(16px, 6vh, 28px); font-style: italic; font-family: "Playfair Display", Georgia, serif; }
-  #shake-hint .sub { display: block; margin-top: 1.2vh; font-size: clamp(12px, 4vh, 16px); color: rgba(255,255,255,.6);
+  #shake-hint .main { font-size: clamp(16px, calc(6 * var(--vh, 1vh)), 28px); font-style: italic; font-family: "Playfair Display", Georgia, serif; }
+  #shake-hint .sub { display: block; margin-top: calc(1.2 * var(--vh, 1vh)); font-size: clamp(12px, calc(4 * var(--vh, 1vh)), 16px); color: rgba(255,255,255,.6);
                      opacity: 0; transition: opacity .8s; }
   #shake-hint .sub.show { opacity: 1; }
 
@@ -92,10 +93,25 @@
   @keyframes turn { 0%, 25% { transform: rotate(0); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
   #rotate p { font-size: 20px; font-weight: 600; line-height: 1.4; }
   #rotate p span { display: block; font-size: 15px; font-weight: 400; color: rgba(255,255,255,.6); margin-top: 6px; }
+
+  /* ---------- Écran "plein écran" (astuce Safari) ---------- */
+  #fs { position: absolute; inset: 0; z-index: 50; background: #000; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: calc(3 * var(--vh, 1vh)); text-align: center; transition: opacity .5s; }
+  #fs.gone { opacity: 0; pointer-events: none; }
+  #fs .finger { font-size: calc(12 * var(--vh, 1vh)); animation: swipe 1.6s ease-in-out infinite; }
+  @keyframes swipe { 0% { transform: translateY(40%); opacity: 0; } 25% { opacity: 1; } 75% { transform: translateY(-60%); opacity: 1; } 100% { transform: translateY(-60%); opacity: 0; } }
+  #fs p { font-size: clamp(16px, calc(6 * var(--vh, 1vh)), 26px); font-weight: 700; }
+  #fs small { font-size: clamp(12px, calc(4 * var(--vh, 1vh)), 16px); color: rgba(255,255,255,.5); }
 </style>
 </head>
 <body>
+<div id="spacer"></div>
 <div id="app">
+  <div id="fs">
+    <div class="finger">👆</div>
+    <p>Glisse ton doigt vers le haut</p>
+    <small>pour passer en plein écran · ou touche l'écran pour commencer</small>
+  </div>
 
   <!-- Scène 1 : le cadeau -->
   <section id="scene-gift" class="scene active">
@@ -225,7 +241,23 @@ function checkOrientation(immediate) {
   if (!portrait) document.body.classList.remove('portrait');
 }
 checkOrientation(true);
-window.addEventListener('resize', () => { checkOrientation(false); fx.resize(); layout(); });
+function setVh() { document.documentElement.style.setProperty('--vh', (window.innerHeight / 100) + 'px'); }
+setVh();
+window.addEventListener('resize', () => { setVh(); checkOrientation(false); fx.resize(); layout(); });
+
+/* ---------- Astuce plein écran : faire défiler la page cache les barres de Safari ---------- */
+const fsEl = $('#fs');
+let introDone = false;
+function endIntro() {
+  if (introDone) return;
+  introDone = true;
+  fsEl.classList.add('gone');
+  setTimeout(setVh, 400);
+  // Plus aucun défilement ensuite : les barres restent cachées
+  document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+}
+window.addEventListener('scroll', () => { setVh(); if (window.scrollY > 40) endIntro(); }, { passive: true });
+fsEl.addEventListener('click', () => { audio(); endIntro(); });
 
 /* ---------- Sons (synthétisés, pas de fichiers) ---------- */
 let ac = null, noiseBuf = null;
