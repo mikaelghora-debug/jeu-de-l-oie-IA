@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="robots" content="noindex">
+<title>🎁 Pour toi</title>
+<link rel="preload" href="fonts/playfair-900.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  @font-face { font-family: "Playfair"; font-weight: 400; font-display: swap; src: url(fonts/playfair-400.woff2) format("woff2"); }
+  @font-face { font-family: "Playfair"; font-weight: 500; font-style: italic; font-display: swap; src: url(fonts/playfair-500i.woff2) format("woff2"); }
+  @font-face { font-family: "Playfair"; font-weight: 900; font-display: swap; src: url(fonts/playfair-900.woff2) format("woff2"); }
+
+  /* --h et --w : 1 % de la hauteur et de la largeur de la scène. --bord : marge sûre à gauche et à droite (encoche). Calculés en JS. */
+  :root { --h: 3.9px; --w: 8.44px; --bord: 0px; --haut: 0px; --or: #f4c65a; --ivoire: #fff6e3;
+          --titre: "Playfair", Georgia, "Times New Roman", serif;
+          --texte: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  * { box-sizing: border-box; margin: 0; padding: 0; touch-action: inherit; -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  html { touch-action: pan-y; background: #000; scrollbar-width: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  html::-webkit-scrollbar { display: none; }
+  html.verrou { touch-action: none; }
+  body { background: #000; color: var(--ivoire); font-family: var(--texte); overflow-x: hidden; }
+  #defile { height: calc(100vh + 400px); }              /* permet le glissement qui cache les barres de Safari */
+  #sur { position: fixed; top: 0; left: 0; width: 0; height: 0; overflow: hidden; visibility: hidden;
+         padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+
+  #app { position: fixed; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; background: #000; transform-origin: 0 0; }
+  #scene { position: absolute; top: 0; left: 0; overflow: hidden; transform-origin: 0 0; background: #000; }
+  .plein { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+  canvas { pointer-events: none; }
+  #fond { z-index: 3; }
+  #fx { z-index: 20; }
+  #eclair { z-index: 30; opacity: 0; pointer-events: none; background: radial-gradient(circle at 50% 52%, #fff 0%, #fff3cf 36%, #ffc65a 100%); }
+  #eclair.rose { background: radial-gradient(circle at 50% 50%, #fff 0%, #fff0f3 40%, #ffb9cb 100%); }
+
+  /* ---------- Phrases autour du cadeau ---------- */
+  .cote { position: absolute; z-index: 10; top: 31%; width: calc((100% - 72 * var(--h)) / 2 - var(--bord) - 3 * var(--h)); transform: translateY(-50%);
+          font: italic 500 min(calc(7.8 * var(--h)), calc(3.5 * var(--w)))/1.26 var(--titre); text-align: center; text-wrap: balance; pointer-events: none;
+          text-shadow: 0 0 calc(5 * var(--h)) rgba(255, 196, 92, .45); }
+  .cote.g { left: calc(var(--bord) + 3 * var(--h)); }
+  .cote.d { right: calc(var(--bord) + 3 * var(--h)); }
+  .cote span { display: inline-block; }
+  #invite { top: 47%; opacity: 0; transition: opacity .7s; }
+  #invite.vu { opacity: 1; animation: respire 2.2s ease-in-out infinite; }
+  @keyframes respire { 50% { opacity: .42; } }
+
+  /* ---------- Le voyage ---------- */
+  .voyage { display: none; }
+  #scene.parti .voyage { display: block; }
+  #photos { z-index: 1; }
+  .photo { position: absolute; width: 28.8%; height: 57.5%; padding: calc(1.15 * var(--h)); border-radius: calc(.7 * var(--h)); background: linear-gradient(160deg, #fffdf6, #efe6d3);
+           box-shadow: 0 calc(1.6 * var(--h)) calc(5 * var(--h)) rgba(0, 0, 0, .62), 0 0 1px rgba(0, 0, 0, .5); will-change: transform; pointer-events: none; }
+  .photo div { width: 100%; height: 100%; overflow: hidden; border-radius: calc(.35 * var(--h)); background: linear-gradient(150deg, #0d4f9e, #9fd3ff); }
+  .photo.grasse div { background: linear-gradient(150deg, #b5406b, #ffd7a8); }
+  .photo img { display: block; width: 100%; height: 100%; object-fit: cover; animation: approche 15s ease-in-out infinite alternate; }
+  .photo:nth-child(2n) img { animation-duration: 19s; animation-direction: alternate-reverse; }
+  .photo.grasse:nth-child(3) img { object-position: 100% 0; transform-origin: 100% 0; }        /* enseigne « Fragonard » entière */
+  @keyframes approche { from { transform: scale(1.001); } to { transform: scale(1.09); } }
+  #voile { z-index: 2; pointer-events: none; background: radial-gradient(ellipse 62% 72% at 50% 50%, rgba(6, 3, 1, .78) 0%, rgba(6, 3, 1, .58) 36%, rgba(6, 3, 1, .18) 74%, rgba(6, 3, 1, .02) 100%); }
+
+  #titre { position: absolute; z-index: 5; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; font-weight: 400; }
+  #bloc { display: block; text-align: center; white-space: nowrap; font-family: var(--titre); line-height: 1; }
+  #sejour { display: flex; align-items: center; justify-content: center; margin-bottom: .16em; font-size: calc(7.4 * var(--h)); letter-spacing: .42em; text-transform: uppercase;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, .8), 0 0 18px rgba(0, 0, 0, .9); }
+  #sejour b { font-weight: 400; padding-left: .42em; }   /* compense l'espacement après la dernière lettre : le mot reste centré */
+  #sejour i { width: 1.7em; height: 1px; background: linear-gradient(90deg, rgba(244, 198, 90, 0), var(--or)); }
+  #sejour i:last-child { transform: scaleX(-1); }
+  #lieu { position: relative; z-index: 0; display: block; font-weight: 900; font-size: min(calc(21.5 * var(--h)), calc(10 * var(--w))); font-kerning: none; }
+  /* L'ombre est un double transparent placé derrière : sinon chaque lettre assombrirait sa voisine */
+  #lieu::before { content: attr(data-texte); position: absolute; z-index: -1; left: 0; right: 0; top: 0; color: transparent; text-shadow: 0 .025em .06em rgba(0, 0, 0, .7), 0 .05em .42em rgba(0, 0, 0, .85); }
+  #prep, .lettre { display: inline-block; text-align: center; white-space: pre; }
+  #prep { transition: width .45s cubic-bezier(.5, 0, .2, 1); }
+  #mot { position: relative; z-index: 0; display: inline-block; perspective: 500px; color: rgb(255, 246, 227); }
+  #mot.actif { pointer-events: auto; cursor: grab; padding: .14em .22em; margin: -.14em -.22em; }
+  #mot.pris { cursor: grabbing; }
+  #mot.fretille { animation: fretille 1.7s ease-in-out infinite; }
+  @keyframes fretille { 0%, 66%, 100% { transform: rotate(0); } 73% { transform: rotate(-4deg); } 82% { transform: rotate(4deg); } 91% { transform: rotate(-2deg); } }
+  #mot.magie { text-shadow: 0 0 .28em rgba(255, 186, 74, .6); }
+  #mot.magie .lettre { transition: width .5s cubic-bezier(.5, 0, .2, 1); }
+
+  /* « Grasse » en feuille d'or */
+  .final #lieu { font-size: min(calc(25 * var(--h)), calc(11.6 * var(--w))); }
+  .final #lieu::before { text-shadow: 0 .03em .05em rgba(40, 18, 0, .9), 0 .05em .3em rgba(0, 0, 0, .9), 0 0 .6em rgba(255, 176, 60, .4); }
+  #dore { display: inline-block; padding: 0 .04em; margin: 0 -.04em; color: transparent;
+          background: linear-gradient(108deg, rgba(255, 255, 255, 0) 43%, rgba(255, 255, 255, .95) 50%, rgba(255, 255, 255, 0) 57%) 160% 0 / 260% 100% no-repeat,
+                      linear-gradient(180deg, #fff8dc 12%, #fce08a 34%, #e0a537 56%, #fbe6a2 66%, #c88a20 90%);
+          -webkit-background-clip: text; background-clip: text; animation: reflet 5s 1.4s ease-in-out infinite; }
+  @keyframes reflet { 0% { background-position: 160% 0, 0 0; } 34%, 100% { background-position: -70% 0, 0 0; } }
+
+  /* ---------- Bouton ---------- */
+  #place-bouton { position: absolute; z-index: 6; top: 50%; right: calc(var(--bord) + 4 * var(--h)); transform: translateY(-50%); opacity: 0; pointer-events: none; transition: opacity .6s; }
+  #place-bouton.vu { opacity: 1; pointer-events: auto; }
+  #dates { position: relative; display: block; width: min(calc(17 * var(--w)), calc(42 * var(--h))); padding: calc(3 * var(--h)) calc(1.5 * var(--h)) calc(3.2 * var(--h)); overflow: hidden; cursor: pointer;
+           font: 700 min(calc(4.2 * var(--h)), calc(1.95 * var(--w)))/1.26 var(--texte); letter-spacing: .01em; color: #2b1700; text-shadow: 0 1px 0 rgba(255, 246, 208, .75); -webkit-appearance: none; appearance: none;
+           border: 0; border-radius: calc(4 * var(--h)); background: linear-gradient(180deg, #fff2bf 0%, #fbdb7c 30%, #ebb342 68%, #d3922a 100%);
+           box-shadow: inset 0 1px 1px rgba(255, 255, 255, .95), inset 0 0 0 1px rgba(255, 236, 170, .55), inset 0 calc(-1 * var(--h)) calc(1.6 * var(--h)) rgba(140, 78, 6, .38),
+                       0 calc(.9 * var(--h)) 0 #8a5712, 0 calc(2.6 * var(--h)) calc(5 * var(--h)) rgba(0, 0, 0, .6), 0 0 calc(9 * var(--h)) rgba(255, 190, 80, .38); }
+  #dates svg { display: block; width: calc(6.6 * var(--h)); height: calc(6.6 * var(--h)); margin: 0 auto calc(1.2 * var(--h)); }
+  #dates::after { content: ""; position: absolute; top: -20%; bottom: -20%; left: 0; width: 38%; pointer-events: none; background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .75), rgba(255, 255, 255, 0));
+                  transform: translateX(-160%) skewX(-20deg); animation: brille 4.2s 1.2s ease-in-out infinite; }
+  @keyframes brille { 0% { transform: translateX(-160%) skewX(-20deg); } 30%, 100% { transform: translateX(420%) skewX(-20deg); } }
+
+  /* ---------- « Essaye peut-être de le secouer… » ---------- */
+  #conseil { position: absolute; z-index: 6; top: calc(var(--haut) + 7 * var(--h)); left: 0; right: 0; text-align: center; pointer-events: none; opacity: 0; transition: opacity .8s; }
+  #conseil.vu { opacity: 1; }
+  #conseil b { display: block; font: italic 500 calc(7.2 * var(--h))/1.2 var(--titre); }
+  #conseil small { display: block; margin-top: calc(1.4 * var(--h)); font-size: calc(4.1 * var(--h)); line-height: 1.3; color: rgba(255, 246, 227, .68); opacity: 0; transition: opacity .8s; }
+  #conseil small.vu { opacity: 1; }
+
+  /* ---------- Écran d'accueil ---------- */
+  #accueil { z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: #000; transition: opacity .6s; }
+  #accueil.fini { opacity: 0; pointer-events: none; }
+  #accueil svg { width: calc(17 * var(--h)); height: calc(17 * var(--h)); animation: glisse 1.9s ease-in-out infinite; }
+  @keyframes glisse { 0% { transform: translateY(34%); opacity: 0; } 28% { opacity: 1; } 72% { transform: translateY(-30%); opacity: 1; } 100% { transform: translateY(-38%); opacity: 0; } }
+  #accueil p { margin-top: calc(4 * var(--h)); font: 400 calc(7.6 * var(--h))/1.25 var(--titre); }
+  #accueil small { margin-top: calc(1.8 * var(--h)); font-size: calc(4.1 * var(--h)); line-height: 1.35; color: rgba(255, 246, 227, .58); }
+  #jauge { width: calc(44 * var(--h)); height: 2px; margin-top: calc(6 * var(--h)); overflow: hidden; border-radius: 2px; background: rgba(255, 246, 227, .13); transition: opacity .5s; }
+  #jauge b { display: block; height: 100%; background: linear-gradient(90deg, #b67a1c, #ffe39a); transform: scaleX(0); transform-origin: 0 50%; transition: transform .35s; }
+  #accueil.charge #jauge { opacity: 0; }
+  #accueil.attend svg { animation: none; opacity: .25; }
+  #accueil.sansfleche svg { display: none; }
+
+  /* ---------- « Tourne ton téléphone » ---------- */
+  #tourne { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 100; display: none; flex-direction: column; align-items: center; justify-content: center; padding: 30px; text-align: center; background: #000; }
+  .portrait #tourne { display: flex; }
+  #tourne svg { width: 118px; height: 118px; animation: tourne 2.6s ease-in-out infinite; }
+  @keyframes tourne { 0%, 22% { transform: rotate(0); } 52%, 82% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+  #tourne p { margin-top: 26px; font: 400 25px/1.35 var(--titre); }
+  #tourne small { display: block; margin-top: 8px; font: 400 16px/1.4 var(--texte); color: rgba(255, 246, 227, .62); }
+  #bloque { margin-top: 44px; padding: 12px 18px; border: 1px solid rgba(244, 198, 90, .45); border-radius: 999px; background: none; color: var(--or); font: 400 15px/1.3 var(--texte); -webkit-appearance: none; appearance: none; animation: monte .8s 4s both; }
+  @keyframes monte { from { opacity: 0; visibility: hidden; } to { opacity: 1; visibility: visible; } }
+</style>
+</head>
+<body>
+<div id="defile"></div>
+<div id="sur"></div>
+
+<div id="app">
+  <div id="scene">
+    <div id="monde" class="plein">
+      <!-- Le voyage -->
+      <div id="photos" class="plein voyage"></div>
+      <div id="voile" class="plein voyage"></div>
+      <canvas id="fond" class="plein"></canvas>
+      <h1 id="titre" class="voyage"><span id="bloc">
+        <span id="sejour"><i></i><b>Séjour</b><i></i></span>
+        <span id="lieu" data-texte="en Grèce"><span id="prep">en</span> <span id="mot"></span></span>
+      </span></h1>
+      <div id="place-bouton" class="voyage">
+        <button id="dates" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#2b1700" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.8" width="18" height="16.2" rx="3"/><path d="M3 9.8h18M8 2.6v4M16 2.6v4"/><path d="M7.6 13.6h.01M12 13.6h.01M16.4 13.6h.01M7.6 17.3h.01M12 17.3h.01" stroke-width="2.4"/></svg>
+          Voir les dates disponibles
+        </button>
+      </div>
+      <p id="conseil" class="voyage"><b>Essaye peut-être de le secouer…</b><small>(ou attrape le mot « Grèce » avec ton doigt et secoue-le 😉)</small></p>
+
+      <!-- Le cadeau (dessiné dans le canvas du dessus) -->
+      <p id="invite" class="cote d">Appuie sur le cadeau</p>
+      <canvas id="fx" class="plein"></canvas>
+    </div>
+    <div id="eclair" class="plein"></div>
+
+    <div id="accueil" class="plein">
+      <svg viewBox="0 0 48 48" fill="none" stroke="#f4c65a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 40V9M12.5 20.5 24 9l11.5 11.5"/></svg>
+      <p>Glisse ton doigt vers le haut</p>
+      <small>pour passer en plein écran · ou touche l'écran pour commencer</small>
+      <div id="jauge"><b></b></div>
+    </div>
+  </div>
+
+  <div id="tourne">
+    <svg viewBox="0 0 60 60" fill="none" stroke="#f4c65a" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="16.5" y="5" width="27" height="50" rx="6"/><path d="M26 9.6h8M25 50.8h10"/></svg>
+    <p>Tourne ton téléphone<small>(et mets le son 🔊)</small></p>
+    <button id="bloque" type="button">L'écran ne tourne pas ? Touche ici</button>
+  </div>
+</div>
+
+<script src="cadeau.js"></script>
+</body>
+</html>
