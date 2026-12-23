@@ -590,7 +590,7 @@ function atterrit() {
 /* ---------- 3e question : chaque réponse se décroche, tombe et se brise ---------- */
 function tombe(b) {
   const place = b.parentElement, w = b.offsetWidth, h = b.offsetHeight;
-  secoueCarte(b, 300); restantes--;
+  secoueCarte(b, 300); restantes--; b.style.pointerEvents = 'none';      // en tombant, elle ne doit pas prendre l'appui destiné à sa voisine
   if (!restantes) passe('attente');
   plusTard(300, () => {
     place.style.animationPlayState = 'paused'; place.style.zIndex = 5;
