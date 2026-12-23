@@ -4,14 +4,14 @@
 
 Toutes viennent de Pexels, licence gratuite (https://www.pexels.com/license/).
 
-1. Santorin : https://www.pexels.com/photo/photo-of-santorini-greece-1010657/
+1. Athènes, l'Acropole et Monastiraki : https://www.pexels.com/photo/brown-and-white-concrete-buildings-951537/
 2. Parthénon, Athènes : https://www.pexels.com/photo/parthenon-in-athens-at-golden-hour-33456283/
-3. Plage de Navagio, Zante : https://www.pexels.com/photo/scenic-view-of-navagio-beach-in-zakynthos-greece-32620671/
-4. Moulins de Mykonos : https://www.pexels.com/photo/iconic-mykonos-windmills-under-clear-skies-34138281/
-5. Kokkari, Samos : https://www.pexels.com/photo/boats-at-shore-near-building-on-tropical-island-17277645/
-6. Lagon de Balos, Crète : https://www.pexels.com/photo/stunning-aerial-view-of-balos-lagoon-in-crete-38809573/
-7. Taverne et bougainvilliers : https://www.pexels.com/photo/charming-greek-taverna-with-vibrant-bougainvillea-31729787/
-8. Oia, Santorin : https://www.pexels.com/photo/aerial-view-of-santorini-village-at-sunset-29980404/
+3. Maison blanche aux portes bleues : https://www.pexels.com/photo/white-houses-in-town-in-greece-18774931/
+4. Place Monastiraki, Athènes : https://www.pexels.com/photo/photo-of-people-walking-on-monastiraki-square-3224229/
+5. Athènes vue de haut : https://www.pexels.com/photo/aerial-view-of-athens-cityscape-in-summer-37415533/
+6. Ruelle aux volets bleus : https://www.pexels.com/photo/picturesque-greek-alley-with-blue-shutters-38299624/
+7. Maisons colorées : https://www.pexels.com/photo/17813242/
+8. Ruelle aux bougainvilliers : https://www.pexels.com/photo/38706786/
 
 ## Photos de Grasse (`img/grasse/`)
 
@@ -25,5 +25,5 @@ Les photos fournies ont été agrandies avec Real-ESRGAN.
 ## Le reste
 
 - Police Playfair Display, licence SIL OFL (`fonts/LICENCE-Playfair.txt`).
-- Cadeau, confettis et pétales : images 3D créées pour cette page avec Blender.
+- Cadeau, confettis, pétales, ailes et plumes : images 3D créées pour cette page avec Blender.
 - Sons : fabriqués par le code, aucun fichier audio.

@@ -2,14 +2,24 @@
 'use strict';
 
 /* ======================= RÉGLAGES ======================= */
-const CLICS_POUR_OUVRIR = 42;
-const PHRASES = {
-  7:  'Allez, encore !',
-  14: "Faudra bien finir par l'ouvrir…",
-  21: "Vas-y, on n'a que ça à faire nous 🙄",
-  28: 'Il est costaud ce papier cadeau hein',
-  35: 'Plus que quelques coups… normalement',
-};
+const APPUIS_PAR_CADEAU = 14;
+// Les trois cadeaux : phrases pendant les appuis, puis question. « oui » : bonne réponse ; « non » : réplique d'une mauvaise réponse
+const CADEAUX = [
+  { phrases: { 5: 'Allez, encore !', 10: "Faudra bien finir par l'ouvrir…" },
+    question: 'Laquelle de ces affirmations est vraie ?',
+    reponses: [{ texte: "Lyn sait s'orienter.", non: 'Même avec un GPS, non.' },
+               { texte: 'Rayan a une très bonne mémoire.', oui: true },
+               { texte: 'Mikael est très créatif.', non: "C'est gentil, mais non." }] },
+  { phrases: { 5: "Vas-y, on n'a que ça à faire nous 🙄", 10: 'Il est costaud ce papier cadeau hein' },
+    question: "Qui consomme le plus d'essence ?",
+    reponses: [{ texte: 'Mikael et sa conduite dynamique', non: 'Dynamique, oui. Mais il y a pire.' },
+               { texte: 'Rayan et ses Burger King hebdomadaires', non: "Ça, c'est du gras, pas de l'essence." },
+               { texte: 'Lyn et sa danse', oui: true }] },
+  // Ici chaque réponse tombe et se brise ; une fois toutes cassées, la bonne arrive avec des ailes
+  { phrases: { 8: 'Plus que quelques coups… normalement' },
+    question: 'Qui tu préfères ?',
+    reponses: [{ texte: 'Lyn' }, { texte: 'Rayan' }, { texte: 'Maman' }, { texte: 'Toni' }], ange: 'Mikael' },
+];
 const SECOUSSES_NECESSAIRES = 8;
 const PHOTOS_GRECE  = [1, 2, 3, 4, 5, 6, 7, 8].map(n => `img/grece/${n}.webp`);
 const PHOTOS_GRASSE = [1, 2, 3, 4, 5, 6, 7, 8].map(n => `img/grasse/${n}.webp`);
@@ -18,12 +28,14 @@ const PLACES = [[12.4, 25.4, -3.4, 4], [37.3, 24.0, 2.0, 2],  [62.6, 26.0, -1.8,
                 [12.8, 75.0, 2.6, 6],  [37.8, 76.2, -2.3, 1], [62.2, 74.4, 2.4, 5],  [87.4, 75.8, -3.0, 8]];
 /* ======================================================== */
 
-// Images 3D du cadeau : de fermé (0) à grand ouvert (30) ; au 42e appui on est à l'image 24.
+// Images 3D du cadeau : de fermé (0) à grand ouvert (30) ; au dernier appui on est à l'image 24.
 // Zone utile et repères (centre, sol, fente du couvercle), en fraction de la taille d'une image.
 const BOITE = { images: 31, plein: 24, x: .15417, y: .01979, w: .69271, h: .90833, cx: .5099, sol: .9229, fente: .46,
                 refletX: .18542, refletY: .68125, refletW: .63229, refletH: .55312 };
 const TAILLE_BOITE = .95;         // taille d'une image du cadeau, en hauteurs d'écran
 const SOL = .875;                 // hauteur du sol, en hauteurs d'écran
+const DESCENTE = .36;             // pendant une question, le cadeau descend d'autant : seule sa lumière dépasse
+const BOUCHE = SOL + DESCENTE + (BOITE.fente - BOITE.sol) * TAILLE_BOITE;      // hauteur de l'ouverture à ce moment-là
 
 const $ = s => document.querySelector(s);
 const hasard = (a, b) => a + Math.random() * (b - a);
@@ -36,9 +48,11 @@ const classe = (el, nom, oui) => el.classList.toggle(nom, oui);
 const racine = document.documentElement, app = $('#app'), scene = $('#scene'), monde = $('#monde'), eclairEl = $('#eclair');
 const accueil = $('#accueil'), accueilTexte = accueil.querySelector('p'), accueilNote = accueil.querySelector('small'), jauge = $('#jauge b');
 const invite = $('#invite'), photosEl = $('#photos'), titre = $('#titre'), bloc = $('#bloc'), sejour = $('#sejour'), lieu = $('#lieu'), prep = $('#prep'), mot = $('#mot');
+const quiz = $('#quiz');
 const placeBouton = $('#place-bouton'), bouton = $('#dates'), conseil = $('#conseil'), conseilNote = conseil.querySelector('small');
 
-let etat = 'accueil';             // accueil → cadeau → ouverture → voyage → secoue → transforme → fin
+// accueil → (cadeau → ouverture → quiz → passage) × 3 → voyage → secoue → transforme → fin ; « attente » : rien n'est touchable
+let etat = 'accueil';
 function passe(e) { etat = e; document.body.dataset.etat = e; }
 passe('accueil');
 
@@ -105,7 +119,7 @@ document.addEventListener('touchend', e => { if (commence && !(e.target.closest 
    SONS (synthétisés, aucun fichier)
    ===================================================================== */
 const son = (() => {
-  let ac = null, sortie, salle, grain, geste = -1e9, dernierTic = 0;
+  let ac = null, sortie, salle, eglise = null, grain, geste = -1e9, dernierTic = 0;
   function cree() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
@@ -119,6 +133,12 @@ const son = (() => {
     const n = Math.floor(ac.sampleRate * 2), ir = ac.createBuffer(2, n, ac.sampleRate);           // écho de grande salle
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.4); }
     const echo = ac.createConvolver(); echo.buffer = ir; salle = ac.createGain(); salle.gain.value = .55; salle.connect(echo); echo.connect(sortie);
+  }
+  function chapelle() {           // grand écho d'église, créé seulement au moment de l'ange
+    if (eglise) return eglise;
+    const n = Math.floor(ac.sampleRate * 4), ir = ac.createBuffer(2, n, ac.sampleRate), c = ac.createConvolver(), g = ac.createGain();
+    for (let k = 0; k < 2; k++) { const d = ir.getChannelData(k); let bas = 0; for (let i = 0; i < n; i++) { bas += ((Math.random() * 2 - 1) - bas) * .45; d[i] = bas * Math.pow(1 - i / n, 2.6); } }
+    c.buffer = ir; g.gain.value = .8; c.connect(g); g.connect(sortie); return eglise = c;
   }
   function reveille() {           // à appeler pendant un geste : iOS bloque le son sinon
     geste = performance.now();
@@ -162,6 +182,37 @@ const son = (() => {
     secousse(k) { souffle({ type: 'bandpass', f: hasard(1700, 2600) * (1 + k * .5), d: .07, v: .22, q: 2 }); note({ type: 'triangle', f: 230 + 260 * k, d: .09, v: .13, echo: .3 }); },
     attrape() { note({ type: 'triangle', f: 300, f1: 460, d: .08, v: .12 }); },
     magie() { souffle({ type: 'bandpass', f: 260, f1: 3800, d: 1.7, v: .32, att: .9, q: 1.4, echo: .5 }); },
+    couvercle() { note({ f: 160, f1: 620, d: .16, v: .5 }); note({ f: 110, f1: 40, d: .5, v: .7 }); souffle({ f: 4200, f1: 300, d: .6, v: .5, echo: .4 }); souffle({ type: 'bandpass', f: 500, f1: 2400, d: .5, v: .16, dans: .05 });
+                  for (let i = 0; i < 8; i++) note({ f: hasard(1900, 4600), d: .4, v: .03, dans: hasard(.08, .6), echo: .9 }); },
+    carte(i) { souffle({ type: 'bandpass', f: 900, f1: 2600, d: .18, v: .13, q: .9, dans: i * .09 }); note({ f: 660 * Math.pow(1.19, i), d: .5, v: .06, dans: .12 + i * .09, echo: .6 }); },
+    juste() { [659, 831, 988, 1319].forEach((f, i) => cloche(f, .15, 1.3, i * .085)); },
+    faux() { note({ type: 'sawtooth', f: 165, f1: 118, d: .32, v: .3 }); note({ type: 'square', f: 123, f1: 88, d: .32, v: .14 }); note({ f: 90, f1: 60, d: .2, v: .4 }); },
+    aspire() { souffle({ type: 'bandpass', f: 2600, f1: 260, d: .5, v: .2, att: .3, q: 1.2, echo: .3 }); },
+    orbe() { souffle({ type: 'bandpass', f: 220, f1: 2300, d: 1.7, v: .20, att: 1.1, q: 1.1, echo: .6 }); note({ f: 220, f1: 659, d: 1.7, v: .09, att: 1, echo: .7 }); [523, 659, 784, 988, 1175].forEach((f, i) => note({ f, d: .7, v: .05, dans: .15 + i * .26, echo: .9 })); },
+    nait() { note({ f: 300, f1: 900, d: .14, v: .25 }); souffle({ type: 'highpass', f: 2200, d: .2, v: .22, echo: .4 }); [784, 1175, 1568].forEach((f, i) => cloche(f, .11, 1.2, i * .05)); },
+    pose() { note({ f: 130, f1: 46, d: .28, v: .65 }); souffle({ f: 700, f1: 130, d: .18, v: .3 }); },
+    casse() { note({ f: 150, f1: 48, d: .22, v: .55 }); souffle({ type: 'highpass', f: 3200, d: .22, v: .5, echo: .3 }); souffle({ type: 'bandpass', f: 5200, f1: 2600, d: .42, v: .3, q: .8 });
+              for (let i = 0; i < 18; i++) { const f = hasard(1700, 7200); note({ f, f1: f * .985, d: hasard(.07, .3), v: hasard(.02, .075), dans: Math.pow(Math.random(), 1.8) * .55, att: .002, echo: .35 }); } },
+    // Chœur « aaah » : voix de synthèse filtrées comme une bouche ouverte, accord de fa puis de do (le « amen » des églises), harpe et grand écho
+    ange() {
+      if (!pret()) return;
+      const t = ac.currentTime, ech = chapelle(), choeur = ac.createGain(), bouche = ac.createGain(), vib = ac.createOscillator(), prof = ac.createGain(), envoi = ac.createGain();
+      choeur.gain.value = .62; envoi.gain.value = .75; choeur.connect(sortie); choeur.connect(envoi); envoi.connect(ech);
+      [[760, 6, 1], [1180, 8, .55], [2850, 9, .20], [330, 1.2, .42]].forEach(([f, q, v]) => { const b = ac.createBiquadFilter(), g = ac.createGain(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; g.gain.value = v; bouche.connect(b); b.connect(g); g.connect(choeur); });
+      vib.frequency.value = 5.1; prof.gain.setValueAtTime(0, t); prof.gain.linearRampToValueAtTime(9, t + 1.8); vib.connect(prof); vib.start(t); vib.stop(t + 9);
+      [[[174.6, 261.6, 349.2, 440, 523.3], 0, 3.3], [[130.8, 261.6, 329.6, 392, 523.3, 659.3], 2.7, 5.6]].forEach(([accord, dans, duree]) => accord.forEach((f, i) => [-8, 0, 9].forEach(cents => {
+        const o = ac.createOscillator(), g = ac.createGain(), a = t + dans, z = a + duree; o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = cents + hasard(-2, 2); prof.connect(o.detune);
+        g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(.15 / (1 + i * .12), a + 1.1); g.gain.setValueAtTime(.15 / (1 + i * .12), z - 1.7); g.gain.linearRampToValueAtTime(0, z);
+        o.connect(g); g.connect(bouche); o.start(a); o.stop(z + .05);
+      })));
+      const pince = (f, dans, v) => { const o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain(), g2 = ac.createGain(), a = t + dans; o.type = 'triangle'; o.frequency.value = f; o2.frequency.value = f * 2; g2.gain.value = .3;
+        g.gain.setValueAtTime(.0001, a); g.gain.exponentialRampToValueAtTime(v, a + .006); g.gain.exponentialRampToValueAtTime(.0001, a + 1.5); o.connect(g); o2.connect(g2); g2.connect(g); g.connect(sortie); const e = ac.createGain(); e.gain.value = .6; g.connect(e); e.connect(ech); o.start(a); o2.start(a); o.stop(a + 1.6); o2.stop(a + 1.6); };
+      [349, 440, 523, 698, 880, 1047, 1397].forEach((f, i) => pince(f, .7 + i * .15, .10));
+      [523, 659, 784, 1047, 1319, 1568, 2093].forEach((f, i) => pince(f, 2.95 + i * .12, .11));
+    },
+    aureole() { cloche(1568, .16, 2.2); cloche(2093, .13, 2.4, .12); cloche(3136, .06, 2, .22); },
+    impactPhoto(k) { note({ f: 150 - 6 * k, f1: 46, d: .24, v: .55 }); note({ type: 'triangle', f: 330, f1: 110, d: .09, v: .22 }); souffle({ f: 1500, f1: 200, d: .16, v: .34 }); },
+    titre() { note({ f: 110, f1: 40, d: .9, v: .7 }); [392, 523, 659, 784, 1047].forEach((f, i) => cloche(f, .12, 1.8, i * .04)); },
     tic() { const t = performance.now(); if (t - dernierTic < 55) return; dernierTic = t; souffle({ type: 'bandpass', f: hasard(2600, 3600), d: .028, v: .13, q: 3 }); },
     fige(i) { cloche([784, 988, 1175, 1568][i], .17, 1.1); },
     bouquet() { souffle({ type: 'highpass', f: 1500, d: .14, v: .55, echo: .4 }); note({ f: 120, f1: 36, d: .8, v: .7 }); [523, 659, 784, 1047, 1319, 1568, 2093].forEach((f, i) => cloche(f, .13, 1.7, i * .055)); },
@@ -300,8 +351,9 @@ function tremble(px, duree) {
    LE CADEAU
    ===================================================================== */
 const images = new Array(BOITE.images).fill(null);
-let reflet = null, clics = 0;
-const boite = { visible: false, t: 0, montre: 0, o: 0, vo: 0, r: 0, vr: 0, y: 0, vy: 0, e: 0, ve: 0, sursaut: 0, charge: 0, enCharge: false, repos: 0, pouls: 0 };
+let reflet = null, corps = null, clics = 0, rangCadeau = 0;           // corps : la boîte ouverte, sans couvercle
+const boite = { visible: false, t: 0, montre: 0, o: 0, vo: 0, r: 0, vr: 0, y: 0, vy: 0, e: 0, ve: 0, sursaut: 0, charge: 0, enCharge: false, repos: 0, pouls: 0,
+  ouverte: false, dy: 0, vdy: 0, dyBut: 0, nait: 1, eclat: 1, eclatBut: 1 };      // dy : descente, nait : 0 → 1 quand il sort de la lumière, eclat : force de la lumière
 
 function imageProche(i) {         // si une image n'a pas pu être chargée, on prend la plus proche
   for (let d = 0; d < BOITE.images; d++) { if (images[i - d]) return images[i - d]; if (images[i + d]) return images[i + d]; }
@@ -310,52 +362,60 @@ function imageProche(i) {         // si une image n'a pas pu être chargée, on 
 // D'où sort la lumière : au début de la fente (face avant droite, en biais), puis du milieu de la boîte ouverte
 function foyer(ouverture) { const m = 1 - doux(ouverture * 1.2); return { x: .107 * m, y: BOITE.fente - BOITE.sol + .042 * m, a: -.18 * m }; }
 
+// Départ vif, léger dépassement, puis arrêt
+const elan = x => { x = borne(x, 0, 1) - 1; return 1 + 2.4 * x * x * x + 1.4 * x * x; };
+
 function bougeBoite(dt) {
   const b = boite, u = vue.u;
   b.t += dt; b.montre = Math.min(1, b.montre + dt / 1.2); b.sursaut *= Math.exp(-dt * 7); b.repos += dt;
-  let but = Math.round(clics / CLICS_POUR_OUVRIR * BOITE.plein) / BOITE.plein;      // au repos on tombe pile sur une image, donc bien nette
+  let but = b.ouverte ? 1.25 : Math.round(clics / APPUIS_PAR_CADEAU * BOITE.plein) / BOITE.plein;      // au repos on tombe pile sur une image, donc bien nette
+  b.eclat += (b.eclatBut - b.eclat) * Math.min(1, dt * 3.2);
   if (b.enCharge) { b.charge = Math.min(1, b.charge + dt / 1.05); but = 1 + .25 * doux(b.charge); b.vr += hasard(-1, 1) * 90 * b.charge * dt; }
+  else b.charge = Math.max(0, b.charge - dt * 1.7);
+  if (b.nait < 1) { b.nait = Math.min(1, b.nait + dt / .9); if (b.nait === 1) atterrit(); }
   const n = Math.max(1, Math.ceil(dt / .004)), h = dt / n;
   for (let i = 0; i < n; i++) {
     b.vo += ((but - b.o) * 260 - b.vo * 14) * h; b.o += b.vo * h; if (b.o < 0) { b.o = 0; b.vo *= -.35; }      // couvercle (ressort)
+    b.vdy += ((b.dyBut - b.dy) * 46 - b.vdy * 13.5) * h; b.dy += b.vdy * h;                                      // descente et remontée
     b.vr += (-b.r * 1500 - b.vr * 12) * h; b.r += b.vr * h;                                                     // balancement
     b.ve += (-b.e * 1900 - b.ve * 19) * h; b.e += b.ve * h;                                                     // écrasement
     b.vy += 2700 * u * h; b.y += b.vy * h; if (b.y > 0) { b.y = 0; b.vy = b.vy > 170 * u ? -b.vy * .33 : 0; }   // petit saut
   }
+  if (etat !== 'cadeau') return;
   if (clics === 0 && b.montre === 1) { b.pouls += dt; if (b.pouls > 1.9) { b.pouls = 0; const F = vue.H * TAILLE_BOITE; anneau(fx, vue.L / 2, vue.H * SOL - F * .3, F * .16, F * .95, .34, 1.25); } }
-  if (b.repos > 3.6 && b.montre === 1 && !b.enCharge) { b.repos = 0; b.vr += PLUS_OU_MOINS() * 1.5; b.vo += 1.1; b.vy = -95 * u; }     // il gigote tout seul
+  if (b.repos > 3.6 && b.montre === 1) { b.repos = 0; b.vr += PLUS_OU_MOINS() * 1.5; b.vo += 1.1; b.vy = -95 * u; }     // il gigote tout seul
 }
 
 // Les lueurs (floues) vont sur le canvas du fond, moins fin donc plus rapide ; le cadeau va sur celui du dessus, à la résolution de l'écran
 function dessineBoite() {
-  const b = boite, { L, H, u } = vue, F = H * TAILLE_BOITE, cx = L / 2, sol = H * SOL, vu = doux(b.montre);
+  const b = boite, { L, H, u } = vue, F = H * TAILLE_BOITE, cx = L / 2, ne = elan(b.nait), sol = H * (SOL + b.dy - .43 * (1 - ne)), vu = doux(b.montre) * (1 - doux((b.dy - .42) / .4)), ec = vu * b.eclat;
   const o = borne(b.o, 0, (BOITE.images - 1) / BOITE.plein), l = Math.min(1, o), foy = foyer(l), xf = foy.x * F, yf = foy.y * F, ch = doux(b.charge), respire = .5 + .5 * Math.sin(b.t * 1.6);
-  const tx = ch * hasard(-6, 6) * u, ty = ch * hasard(-4, 4) * u, zoom = 1 - .07 * ch;             // il se ramasse avant d'éclater
+  const tx = ch * hasard(-6, 6) * u, ty = ch * hasard(-4, 4) * u, zoom = (1 - .07 * ch) * Math.max(.02, ne);      // il se ramasse avant d'éclater
   const debut = E => { E.sale = true; const c = E.c; c.save(); c.translate(cx + tx, sol + ty); c.scale(zoom, zoom); return c; };      // origine : milieu du cadeau, au sol
   const fin = E => { E.c.restore(); E.c.globalAlpha = 1; E.c.globalCompositeOperation = 'source-over'; };
   const lueur = (c, img, y, w, h, al) => { if (al > .004) { c.globalAlpha = Math.min(1, al); c.drawImage(img, -w / 2, y - h / 2, w, h); } };
 
   const f = debut(fond); f.globalCompositeOperation = 'lighter';
-  lueur(f, HALO, -.42 * F, F * 2.1, F * 1.6, vu * (.13 + .03 * respire + .40 * l + .10 * b.sursaut * l + .3 * ch));
-  const rayons = vu * doux((l - .06) / .9) * .62 + ch * .4, T = F * (2.1 + .9 * ch);
+  lueur(f, HALO, -.42 * F, F * 2.1, F * 1.6, ec * (.13 + .03 * respire + .40 * l + .10 * b.sursaut * l + .3 * ch));
+  const rayons = ec * doux((l - .06) / .9) * .62 + ch * .4, T = F * (2.1 + .9 * ch);
   if (rayons > .01) for (const s of [1, -1]) {
     f.save(); f.translate(xf, yf); f.rotate(b.t * .07 * s + s); lueur(f, RAYONS, 0, T, T, rayons * (.75 + .25 * Math.sin(b.t * 2.3 + s))); f.restore();
   }
-  lueur(f, HALO, -.01 * F, F * 1.9, F * .40, vu * (.20 + .34 * l + .2 * ch));                      // flaque de lumière au sol
+  lueur(f, HALO, -.01 * F, F * 1.9, F * .40, ec * (.20 + .34 * l + .2 * ch));                      // flaque de lumière au sol
   fin(fond);
 
   const c = debut(fx), pivot = Math.tanh(b.r * 14) * .19 * F;
   const pose = sens => { c.translate(pivot, b.y * sens); c.rotate(b.r * sens); c.translate(-pivot, 0); c.scale(1 - b.e * .6, 1 + b.e); };
-  if (reflet) { c.save(); pose(-1); c.globalAlpha = vu * .62; c.drawImage(reflet, (BOITE.refletX - BOITE.cx) * F, (BOITE.refletY - BOITE.sol) * F, BOITE.refletW * F, BOITE.refletH * F); c.restore(); }
+  if (reflet) { c.save(); pose(-1); c.globalAlpha = vu * .62 * doux((b.nait - .7) / .3); c.drawImage(reflet, (BOITE.refletX - BOITE.cx) * F, (BOITE.refletY - BOITE.sol) * F, BOITE.refletW * F, BOITE.refletH * F); c.restore(); }
   pose(1);
   // Une seule image au repos ; pendant le mouvement, fondu très bref entre deux images voisines
   const pos = borne(o * BOITE.plein, 0, BOITE.images - 1), i = Math.floor(pos), m = doux((pos - i - .3) / .4);
-  const image = (n, al) => { const im = imageProche(n); if (im) { c.globalAlpha = al; c.drawImage(im, (BOITE.x - BOITE.cx) * F, (BOITE.y - BOITE.sol) * F, BOITE.w * F, BOITE.h * F); } };
-  if (m < 1) image(i, vu);
-  if (m > 0) image(i + 1, vu * m);
+  const image = (n, al) => { const im = b.ouverte && corps || imageProche(n); if (im) { c.globalAlpha = al; c.drawImage(im, (BOITE.x - BOITE.cx) * F, (BOITE.y - BOITE.sol) * F, BOITE.w * F, BOITE.h * F); } };
+  if (m < 1 || b.ouverte) image(i, vu);
+  if (m > 0 && !b.ouverte) image(i + 1, vu * m);
   // Lumière qui s'échappe de la fente
   c.globalCompositeOperation = 'lighter';
-  const k = vu * doux(o * 2.6);
+  const k = ec * doux(o * 2.6);
   c.translate(xf, yf);
   lueur(c, HALO, -.03 * F, F * (.8 + .45 * l), F * (.40 + .45 * l), k * (.20 + .30 * l + .30 * b.sursaut + .5 * ch));
   lueur(c, COEUR, 0, F * (1.1 + 1.1 * l + 1.6 * ch), F * .032, k * (.16 + .38 * l + .3 * b.sursaut + .5 * ch));
@@ -387,7 +447,7 @@ function appui(pt) {
   const u = vue.u, F = vue.H * TAILLE_BOITE, b = boite;
   if (Math.abs(pt.x - vue.L / 2) > F * .5) return;                    // à côté du cadeau
   clics++;
-  const p = clics / CLICS_POUR_OUVRIR, sens = pt.x < vue.L / 2 ? 1 : -1;
+  const p = clics / APPUIS_PAR_CADEAU, sens = pt.x < vue.L / 2 ? 1 : -1;
   b.montre = Math.max(b.montre, .6); b.repos = 0; b.sursaut = 1;
   b.vr = borne(b.vr + sens * hasard(2.3, 3) * (1 + p * 1.2), -8, 8);
   if (b.y > -5 * u) b.vy = -(180 + 160 * p) * u;                      // pas de saut en l'air : même en tapant très vite, il reste au sol
@@ -399,17 +459,31 @@ function appui(pt) {
   anneau(fx, pt.x, pt.y, 12 * u, 92 * u, .5, .42);
   for (let i = 0; i < (p > .5 ? 3 : 2); i++) confetti(fx, LAMBEAUX, pt.x, pt.y, hasard(-190, 190) * u, hasard(-330, -120) * u, { s: hasard(11, 21) * u, g: 760 * u, vie: hasard(.8, 1.3) });
   classe(invite, 'vu', false);
-  if (clics >= CLICS_POUR_OUVRIR) ouvre(); else if (PHRASES[clics]) montrePhrase(PHRASES[clics]);
+  const { phrases } = CADEAUX[rangCadeau];
+  if (clics >= APPUIS_PAR_CADEAU) ouvre(); else if (phrases[clics]) montrePhrase(phrases[clics]);
 }
 
 function ouvre() {
   passe('ouverture'); cachePhrase(300);
   boite.enCharge = true; son.charge();
-  plusTard(1060, explose);
+  plusTard(720, decapsule);
+}
+// Le couvercle saute, la lumière jaillit, puis la question sort de la boîte
+function decapsule() {
+  const { L, H, u } = vue, F = H * TAILLE_BOITE, b = boite, x = L / 2, y = H * SOL + (BOITE.fente - BOITE.sol) * F, yc = H * SOL + (.27 - BOITE.sol) * F;
+  b.enCharge = false; b.ouverte = true; b.o = 1.25; b.vo = 0; b.ve = -4; b.sursaut = 1;
+  son.couvercle(); eclair(.6, 650); tremble(9, 420);
+  fx.ajoute({ pl: PLANCHES.couvercle, x, y: yc, s: F * PLANCHES.couvercle.ech, vx: hasard(120, 240) * PLUS_OU_MOINS() * u, vy: -1250 * u, g: 900 * u, va: .3, f: 0, vf: 26, gr: 1.1, vie: 1.1, fin: .1 });
+  anneau(fx, x, y, F * .3, F * 2.4, .7, .7);
+  for (let i = 0; i < 64; i++) { const a = -Math.PI / 2 + hasard(-.75, .75), v = hasard(350, 1500) * u; confetti(fx, METAL, x + hasard(-.2, .2) * F, y, Math.cos(a) * v, Math.sin(a) * v); }
+  etincelles(fx, x, y, 60, 1150, -Math.PI / 2, 1, { fr: 2 });
+  plusTard(320, () => { b.dyBut = DESCENTE; });
+  plusTard(900, poseQuestion);
 }
 function explose() {
-  const { L, H, u } = vue, F = H * TAILLE_BOITE, x = L / 2, y = H * SOL - .42 * F, yc = H * SOL + (.27 - BOITE.sol) * F;
+  const { L, H, u } = vue, F = H * TAILLE_BOITE, x = L / 2, y = H * SOL - .42 * F;
   boite.visible = false; aRedimensionner = true;
+  fx.p.forEach(q => { if (q.img === plumeImg) q.vie = Math.min(q.vie, q.age + .25); });
   son.explosion(); eclair(1, 1100); tremble(17, 750);
   anneau(fx, x, y, F * .3, F * 3.6, .95, .85);
   fx.ajoute({ lum: 1, img: COEUR, x, y, s: F * .8, s1: F * 5.5, ap: .055, al: .95, vie: .6, fin: .9 });
@@ -421,9 +495,157 @@ function explose() {
   // Les parois et le couvercle volent en éclats
   [[-820, -430, .9], [860, -380, 1.15], [-470, -800, .5], [430, -860, .6]].forEach(([vx, vy, gr]) =>
     fx.ajoute({ pl: PLANCHES.panneau, x, y, s: F * PLANCHES.panneau.ech, vx: vx * u, vy: vy * u, g: 1500 * u, va: hasard(-1.5, 1.5), f: hasard(0, 20), vf: hasard(22, 34) * PLUS_OU_MOINS(), gr, vie: 1.8, fin: .15 }));
-  fx.ajoute({ pl: PLANCHES.couvercle, x, y: yc, s: F * PLANCHES.couvercle.ech, vx: 230 * u, vy: -980 * u, g: 1720 * u, va: .3, f: 0, vf: 29, gr: .9, vie: 2.1, fin: .12 });
   plusTard(170, partir);
-  plusTard(3000, () => { images.forEach(im => im && im.close && im.close()); images.fill(null); reflet = null; });      // libère la mémoire
+  plusTard(3000, () => { images.forEach(im => im && im.close && im.close()); images.fill(null); reflet = corps = null; });      // libère la mémoire
+}
+
+/* =====================================================================
+   LE QUIZ : une question sort de chaque cadeau
+   ===================================================================== */
+let restantes = 0, entieres = 0, ailes = [], plumeImg = null, orbe = null;
+function cree(parent, balise, nom, texte) { const el = document.createElement(balise); if (nom) el.className = nom; if (texte) el.textContent = texte; parent.appendChild(el); return el; }
+const insecable = t => t.replace(/ ([?!:»])/g, '\u00a0$1');
+
+function poseQuestion() {
+  const q = CADEAUX[rangCadeau], { L, H } = vue;
+  calme = false; quiz.textContent = ''; restantes = entieres = q.reponses.length;      // pas encore touchées / pas encore brisées
+  const titreQ = cree(quiz, 'h2', '', insecable(q.question)), rangee = cree(quiz, 'div', 'rangee' + (q.ange ? ' noms' : ''));
+  titreQ.animate([{ opacity: 0, transform: 'translateY(1.2em) scale(.86)' }, { opacity: 1, transform: 'none' }], { duration: 650, delay: 120, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'backwards' });
+  q.reponses.forEach((r, i) => {
+    const place = cree(rangee, 'div', 'place'), b = cree(place, 'button', 'reponse'); b.type = 'button'; b.reponse = r; cree(b, 'span', '', r.texte);
+    place.style.animationDelay = -i * 1.3 + 's';
+    const c = centreDe(b), sens = i % 2 ? 1 : -1;                       // chaque carte jaillit de l'ouverture du cadeau
+    b.animate([{ transform: `translate(${L / 2 - c.x}px,${H * BOUCHE - c.y}px) rotate(${sens * 50}deg) scale(.05)`, opacity: 0 }, { opacity: 1, offset: .2 },
+               { transform: `translate(0px,${-.035 * H}px) rotate(${-sens * 3}deg) scale(1.05)`, offset: .68, easing: 'ease-in-out' }, { transform: 'none', opacity: 1 }],
+      { duration: 820, delay: 260 + i * 110, easing: 'cubic-bezier(.15,.75,.35,1)', fill: 'backwards' });
+    plusTard(260 + i * 110, () => son.carte(i));
+  });
+  plusTard(1500, () => passe('quiz'));                                  // pas avant que les cartes soient en place
+}
+// S'il tape encore à toute vitesse quand les cartes arrivent, on attend une petite pause avant d'accepter une réponse
+let calme = false, dernierAppui = 0;
+app.addEventListener('pointerdown', () => { const t = performance.now(); if (etat === 'quiz' && t - dernierAppui > 450) calme = true; dernierAppui = t; }, true);
+function secoueCarte(b, ms) { const x = vue.u; b.animate([0, -9, 8, -7, 6, -3, 0].map(d => ({ transform: `translateX(${d * x}px) rotate(${d * .12}deg)` })), { duration: ms, easing: 'linear' }); }
+
+quiz.addEventListener('click', e => {
+  const b = e.target.closest('.reponse');
+  if (!b || etat !== 'quiz' || !calme || b.faux) return;
+  if (b.reponse.oui) return CADEAUX[rangCadeau].ange ? envolAnge(b) : bonneReponse(b);
+  b.faux = true; classe(b, 'faux', true); son.faux();
+  if (CADEAUX[rangCadeau].ange) tombe(b); else retourne(b);
+});
+// Mauvaise réponse : la carte tremble, vire au rouge et se retourne sur sa réplique
+function retourne(b) {
+  secoueCarte(b, 380);
+  plusTard(430, () => b.animate([{ transform: 'perspective(900px) rotateY(0deg)' }, { transform: 'perspective(900px) rotateY(90deg)' }], { duration: 170, easing: 'ease-in', fill: 'forwards' }));
+  plusTard(600, () => {
+    b.textContent = ''; cree(b, 's', '', b.reponse.texte); cree(b, 'em', '', b.reponse.non); b.getAnimations().forEach(a => a.cancel());
+    b.animate([{ transform: 'perspective(900px) rotateY(-90deg)' }, { transform: 'perspective(900px) rotateY(12deg)', offset: .7 }, { transform: 'perspective(900px) rotateY(0deg)' }], { duration: 330, easing: 'ease-out' });
+  });
+}
+// Bonne réponse : la carte passe à l'or, retourne dans la boîte, et le cadeau suivant en sort sous forme de lueur
+function bonneReponse(b) {
+  const { L, H } = vue; passe('passage'); son.juste(); classe(b, 'juste', true); secoueOr(b);
+  b.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.14)', offset: .35 }, { transform: 'scale(1.07)' }], { duration: 520, easing: 'ease-out', fill: 'forwards' });
+  plusTard(950, () => {
+    quiz.querySelectorAll('h2, .reponse:not(.juste)').forEach(el => el.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(.8)' }], { duration: 330, easing: 'ease-in', fill: 'forwards' }));
+  });
+  plusTard(1250, () => {
+    const c = centreDe(b); son.aspire();
+    b.animate([{ transform: 'scale(1.07)', opacity: 1 }, { transform: `translate(${(L / 2 - c.x) * .25}px,${-.08 * H}px) scale(.9) rotate(5deg)`, opacity: 1, offset: .4 }, { transform: `translate(${L / 2 - c.x}px,${H * BOUCHE - c.y}px) scale(.04) rotate(200deg)`, opacity: .6 }], { duration: 560, easing: 'ease-in', fill: 'forwards' });
+  });
+  plusTard(1810, () => { quiz.textContent = ''; boite.ve = -4; boite.sursaut = 1; orbe = { t: 0 }; son.orbe(); etincelles(fx, L / 2, H * BOUCHE, 40, 900, -Math.PI / 2, .8, { fr: 2 }); });
+  plusTard(2350, () => { boite.dyBut = .95; });                          // le cadeau vide s'enfonce hors de l'écran
+}
+function secoueOr(b) { const p = centreDe(b), F = vue.H; anneau(fx, p.x, p.y, F * .3, F * 1.3, .8, .7); etincelles(fx, p.x, p.y, 46, 1000, 0, Math.PI, { fr: 2.2 }); for (let i = 0; i < 30; i++) { const a = hasard(0, 6.28), v = hasard(400, 1200) * vue.u; confetti(fx, METAL, p.x, p.y, Math.cos(a) * v, Math.sin(a) * v - 200 * vue.u); } }
+
+const DUREE_ORBE = 1.75;
+function dessineOrbe(dt) {
+  if (!orbe) return;
+  orbe.t += dt;
+  const { L, H, u } = vue, k = Math.min(1, orbe.t / DUREE_ORBE), m = 1 - Math.pow(1 - k, 2.4), c = fx.c;
+  const x = L / 2 + Math.sin(k * 7) * .045 * L * (1 - k), y = H * (BOUCHE + (SOL - .43 - BOUCHE) * m), t = H * (.10 + .34 * m) * (1 + .07 * Math.sin(orbe.t * 17));
+  const halo = (img, w, h, al, a) => { c.save(); c.translate(x, y); c.rotate(a || 0); c.globalAlpha = Math.min(1, al); c.drawImage(img, -w / 2, -h / 2, w, h); c.restore(); };
+  fx.sale = true; c.globalCompositeOperation = 'lighter';
+  halo(RAYONS, t * 4.6, t * 4.6, .9 * doux(k * 2), orbe.t * .9); halo(HALO, t * 3.4, t * 3.4, .75); halo(COEUR, t * 1.5, t * 1.5, 1); halo(COEUR, t * 4.4, t * .10, .7);
+  c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
+  if (Math.random() < dt * 45) etincelles(fx, x, y, 2, 260, Math.PI / 2, 1.4, { g: 220 * u });
+  if (k === 1) { orbe = null; naissance(x, y); }
+}
+function naissance(x, y) {
+  const b = boite, F = vue.H * TAILLE_BOITE;
+  rangCadeau++; clics = 0;
+  Object.assign(b, { ouverte: false, o: 0, vo: 0, r: 0, vr: 0, y: 0, vy: 0, e: 0, ve: 0, sursaut: 0, charge: 0, dy: 0, vdy: 0, dyBut: 0, nait: 0, montre: 1, repos: 0, pouls: 0 });
+  son.nait(); eclair(.75, 700); anneau(fx, x, y, F * .2, F * 2.2, .9, .7); etincelles(fx, x, y, 70, 1100, 0, Math.PI, { fr: 2.2 });
+  for (let i = 0; i < 40; i++) { const a = hasard(0, 6.28), v = hasard(300, 1300) * vue.u; confetti(fx, METAL, x, y, Math.cos(a) * v, Math.sin(a) * v - 150 * vue.u); }
+}
+function atterrit() {
+  const { L, H, u } = vue;
+  boite.ve = -5; boite.vr = hasard(1, 2) * PLUS_OU_MOINS(); son.pose(); tremble(5, 260);
+  for (let i = 0; i < 18; i++) fx.ajoute({ img: POUDRE, x: L / 2 + hasard(-.26, .26) * H, y: H * SOL, vx: hasard(-260, 260) * u, vy: hasard(-90, -10) * u, g: 120 * u, fr: 2.8, s: hasard(10, 22) * u, s1: hasard(34, 70) * u, al: .35, vie: hasard(.5, .9), fin: .8 });
+  const r = rangCadeau; passe('cadeau');
+  plusTard(2600, () => { if (etat === 'cadeau' && clics === 0 && rangCadeau === r) classe(invite, 'vu', true); });
+}
+
+/* ---------- 3e question : chaque réponse se décroche, tombe et se brise ---------- */
+function tombe(b) {
+  const place = b.parentElement, w = b.offsetWidth, h = b.offsetHeight;
+  secoueCarte(b, 300); restantes--;
+  if (!restantes) passe('attente');
+  plusTard(300, () => {
+    place.style.animationPlayState = 'paused'; place.style.zIndex = 5;
+    const c = centreDe(b), k = chute(w, h, c.x, c.y, 0, c.x < vue.L / 2 ? 1 : -1, vue.H, 2600 * vue.u), n = Math.round(k.choc * 60), ms = n * 1000 / 60, { dx, dy, a } = k.pose;
+    son.decroche();
+    b.animate([...k.pos.slice(0, n), { transform: `translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px) rotate(${a.toFixed(4)}rad)` }], { duration: ms, fill: 'forwards' });
+    plusTard(ms, () => { b.style.visibility = 'hidden'; brise(b, w, h, c, k.pose); if (!--entieres) plusTard(1500, arriveeAnge); });
+  });
+}
+// La carte éclate : on la découpe en triangles, chacun vole, rebondit et disparaît
+function brise(b, w, h, c0, { dx, dy, a }) {
+  const { H, u } = vue, X = 4, Y = 3, pts = [], co = Math.cos(a), si = Math.sin(a), g = 2300 * u, dt = 1 / 30, xChoc = c0.x + dx;
+  son.casse(); tremble(8, 300);
+  for (let j = 0; j <= Y; j++) for (let i = 0; i <= X; i++) pts.push([(i + (i && i < X ? hasard(-.33, .33) : 0)) / X * w, (j + (j && j < Y ? hasard(-.33, .33) : 0)) / Y * h]);
+  const eclats = [];
+  for (let j = 0; j < Y; j++) for (let i = 0; i < X; i++) { const [p, q, r, s] = [pts[j * (X + 1) + i], pts[j * (X + 1) + i + 1], pts[(j + 1) * (X + 1) + i + 1], pts[(j + 1) * (X + 1) + i]]; if (Math.random() < .5) eclats.push([p, q, r], [p, r, s]); else eclats.push([p, q, s], [q, r, s]); }
+  for (const tri of eclats) {
+    const mx = (tri[0][0] + tri[1][0] + tri[2][0]) / 3, my = (tri[0][1] + tri[1][1] + tri[2][1]) / 3, lx = mx - w / 2, ly = my - h / 2, el = b.cloneNode(true);
+    el.className = 'reponse faux eclat'; el.style.cssText = `left:${c0.x - w / 2}px;top:${c0.y - h / 2}px;width:${w}px;height:${h}px;transform-origin:${mx}px ${my}px;clip-path:polygon(${tri.map(p => p.map(v => v.toFixed(1) + 'px').join(' ')).join(',')});--l:${hasard(-.1, .4).toFixed(2)}`;
+    quiz.appendChild(el);
+    let x = dx + co * lx - si * ly - lx, y = dy + si * lx + co * ly - ly, r = a, rebonds = 0;      // position de départ : là où la carte a touché le sol
+    let vx = (c0.x + lx + x - xChoc) * hasard(2, 5) + hasard(-190, 190) * u, vy = -hasard(140, 760) * u, vr = hasard(-11, 11); const cles = [];
+    for (let t = 0; t < 1.35; t += dt) {
+      cles.push({ transform: `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${r.toFixed(3)}rad)`, opacity: t < .95 ? 1 : Math.max(0, 1 - (t - .95) / .38) });
+      vy += g * dt; x += vx * dt; y += vy * dt; r += vr * dt;
+      if (c0.y + ly + y > H - 5 * u && vy > 0) { y = H - 5 * u - c0.y - ly; vy *= rebonds++ < 2 ? -.36 : 0; vx *= .6; vr *= .45; }
+    }
+    el.animate(cles, { duration: 1350, fill: 'forwards' });
+  }
+  const morceaux = [...quiz.querySelectorAll('.eclat')].slice(-eclats.length); plusTard(1400, () => morceaux.forEach(m => m.remove()));
+}
+
+/* ---------- La bonne réponse arrive avec des ailes ---------- */
+const MONTEE = 4300;
+function arriveeAnge() {
+  const q = CADEAUX[rangCadeau], { H, L, u } = vue; quiz.querySelector('.rangee').remove();
+  cree(quiz, 'div', 'faisceau').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1600, fill: 'backwards' });
+  const vol = cree(quiz, 'div', 'ange'), corpsAnge = cree(vol, 'div', 'flotte');
+  ['aile g', 'aile d'].forEach((n, i) => { const a = cree(cree(corpsAnge, 'div', n), 'div', 'bat'); if (ailes[i]) a.appendChild(ailes[i]); });
+  const aur = cree(corpsAnge, 'i', 'aureole'), b = cree(corpsAnge, 'button', 'reponse ailee'); b.type = 'button'; b.reponse = { texte: q.ange, oui: true }; cree(b, 'span', '', q.ange);
+  boite.eclatBut = 1.35; son.ange(); quiz.classList.add('ciel');
+  vol.animate([{ transform: `translateY(${1.05 * H}px) scale(.8)` }, { transform: `translateY(${.30 * H}px) scale(.94)`, offset: .52 }, { transform: 'none' }], { duration: MONTEE, easing: 'cubic-bezier(.25,.4,.3,1)', fill: 'backwards' });
+  aur.animate([{ opacity: 0, transform: 'scale(.2)' }, { opacity: 1, transform: 'scale(1.35)', offset: .6 }, { opacity: 1, transform: 'none' }], { duration: 650, delay: MONTEE - 750, easing: 'ease-out', fill: 'backwards' });
+  plusTard(MONTEE - 650, () => { son.aureole(); const p = centreDe(aur); etincelles(fx, p.x, p.y, 30, 420, 0, Math.PI); });
+  for (let i = 0; i < 15; i++) plusTard(500 + i * 400, () => { if (plumeImg && (etat === 'attente' || etat === 'quiz')) fx.ajoute({ img: plumeImg, ap: .287, x: hasard(.08, .92) * L, y: -25 * u, vy: 34 * u, g: 60 * u, fr: 1.1, a: hasard(-.6, .6), va: hasard(-.5, .5), bal: hasard(40, 85) * u, balF: hasard(1.1, 2), balP: hasard(0, 6.28), s: hasard(46, 84) * u, vie: 9, fin: .1, al: .95 }); });
+  plusTard(MONTEE - 200, () => { passe('quiz'); classe(b, 'prete', true); });
+}
+function envolAnge(b) {
+  const { H } = vue, vol = quiz.querySelector('.ange'); passe('ouverture'); classe(b, 'juste', true); classe(b, 'prete', false); son.juste(); secoueOr(b); classe(quiz, 'ciel', false);
+  quiz.querySelectorAll('h2, .faisceau').forEach(el => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, fill: 'forwards' }));
+  vol.animate([{ transform: 'none' }, { transform: `translateY(${.07 * H}px) scale(.96)`, offset: .3, easing: 'cubic-bezier(.5,0,.8,.5)' }, { transform: `translateY(${-1.15 * H}px) scale(.9)` }], { duration: 1150, delay: 350, easing: 'ease-out', fill: 'forwards' });
+  plusTard(650, () => { boite.eclatBut = 1; boite.dyBut = 0; son.envol(); });
+  plusTard(1250, () => { boite.enCharge = true; son.charge(); });
+  plusTard(1500, () => { quiz.textContent = ''; });
+  plusTard(2310, explose);
 }
 
 /* =====================================================================
@@ -453,20 +675,49 @@ function distribue(liste, ecart) {
       { duration: 1000, delay: (c.rang - 1) * ecart, easing: 'cubic-bezier(.12,.75,.3,1)', fill: 'backwards' });
   });
 }
+// Les photos s'envolent du cadeau, sortent par le haut de l'écran, puis retombent une à une à leur place
+const RETOUR = 2050, CADENCE = 340, CHUTE = 440;
 function partir() {
+  const { L, H } = vue;
   classe(scene, 'parti', true);
-  cartes = cartesGrece || creeCartes(PHOTOS_GRECE, 'grece');
-  distribue(cartes, 75); son.envol();
-  bloc.animate([{ transform: 'scale(1.7)', opacity: 0 }, { transform: 'scale(.985)', opacity: 1, offset: .62 }, { transform: 'scale(1)', opacity: 1 }], { duration: 950, delay: 420, easing: 'cubic-bezier(.16,.8,.3,1)', fill: 'backwards' });
-  sejour.querySelectorAll('i').forEach((el, i) => el.animate([{ transform: `scaleX(0)` }, { transform: `scaleX(${i ? -1 : 1})` }], { duration: 800, delay: 1050, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' }));
-  plusTard(520, () => fx.ajoute({ lum: 1, img: COEUR, x: vue.L / 2, y: vue.H * .53, s: vue.H * .6, s1: vue.L * 1.25, ap: .05, al: .8, vie: 1, fin: .9 }));
-  plusTard(2100, () => { classe(placeBouton, 'vu', true); passe('voyage'); });
+  cartes = cartesGrece || creeCartes(PHOTOS_GRECE, 'grece'); photosEl.textContent = '';
+  classe(scene, 'envol', true); plusTard(RETOUR - 30, () => classe(scene, 'envol', false));      // devant tout le reste pendant l'envol
+  for (const c of cartes) {
+    const dx = (50 - c.x) / 100 * L, dy = (46 - c.y) / 100 * H, haut = -(c.y / 100 + .55) * H, cote = ((c.rang % 4) - 1.5) * .17 * L + hasard(-.04, .04) * L;
+    c.el.style.zIndex = c.rang; photosEl.appendChild(c.el);
+    c.vol = c.el.animate([{ transform: `translate(${dx}px,${dy}px) rotate(0deg) scale(.06)`, opacity: 0 }, { opacity: 1, offset: .12 },
+      { transform: `translate(${dx + cote}px,${haut}px) rotate(${hasard(150, 330) * PLUS_OU_MOINS()}deg) scale(1)`, opacity: 1 }], { duration: hasard(950, 1150), delay: 130 + (c.rang - 1) * 95, easing: 'cubic-bezier(.3,.5,.7,.9)', fill: 'both' });
+    plusTard(RETOUR + (c.rang - 1) * CADENCE, () => retombe(c));
+  }
+  son.envol();
+  const fini = RETOUR + (cartes.length - 1) * CADENCE + CHUTE + 260;
+  bloc.animate([{ transform: 'scale(1.7)', opacity: 0 }, { transform: 'scale(.985)', opacity: 1, offset: .62 }, { transform: 'scale(1)', opacity: 1 }], { duration: 950, delay: fini, easing: 'cubic-bezier(.16,.8,.3,1)', fill: 'backwards' });
+  sejour.querySelectorAll('i').forEach((el, i) => el.animate([{ transform: `scaleX(0)` }, { transform: `scaleX(${i ? -1 : 1})` }], { duration: 800, delay: fini + 630, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' }));
+  plusTard(fini - 150, () => classe(scene, 'sombre', true));            // les photos s'assombrissent un peu derrière le titre
+  plusTard(fini + 250, () => { son.titre(); fx.ajoute({ lum: 1, img: COEUR, x: vue.L / 2, y: vue.H * .53, s: vue.H * .6, s1: vue.L * 1.25, ap: .05, al: .8, vie: 1, fin: .9 }); });
+  plusTard(fini + 1700, () => { classe(placeBouton, 'vu', true); passe('voyage'); });
+}
+function retombe(c) {
+  const { L, H, u } = vue, s = PLUS_OU_MOINS(), T = CHUTE / .56, haut = -(c.y / 100 + .45) * H, x = hasard(-.05, .05) * L;
+  c.vol.cancel();
+  c.el.animate([
+    { transform: `translate(${x}px,${haut}px) rotate(${c.r + 26 * s}deg) scale(1.22)`, easing: 'cubic-bezier(.45,.05,.85,.6)' },
+    { transform: `translate(0px,${.014 * H}px) rotate(${c.r - 1.6 * s}deg) scale(.985)`, offset: .56, easing: 'ease-out' },
+    { transform: `translate(0px,${-.024 * H}px) rotate(${c.r + 1.5 * s}deg) scale(1.012)`, offset: .72, easing: 'ease-in' },
+    { transform: `translate(0px,${.004 * H}px) rotate(${c.r - .4 * s}deg) scale(1)`, offset: .87 },
+    { transform: `translate(0px,0px) rotate(${c.r}deg) scale(1)` }], { duration: T });
+  plusTard(CHUTE, () => {
+    const px = c.x / 100 * L, py = Math.min(H - 4 * u, (c.y + 28) / 100 * H);
+    son.impactPhoto(c.rang); tremble(6 + c.rang * .5, 260);
+    for (let i = 0; i < 12; i++) fx.ajoute({ img: POUDRE, x: px + hasard(-.13, .13) * L, y: py, vx: hasard(-190, 190) * u, vy: hasard(-120, -5) * u, g: 160 * u, fr: 2.6, s: hasard(9, 20) * u, s1: hasard(26, 56) * u, al: .42, vie: hasard(.4, .8), fin: .8 });
+    etincelles(fx, px, py, 6, 380, -Math.PI / 2, 1.3);
+  });
 }
 
 /* Calcule la chute d'une photo : elle pivote sur le coin encore accroché, lâche, tombe, rebondit sur le bas de l'écran et bascule hors champ */
 function chute(w, h, x0, y0, a0, cote, sol, g) {
   const dt = 1 / 60, inertie = (w * w + h * h) / 3, px = cote * w / 2, py = -h / 2, lache = hasard(.5, .8), pos = [];
-  let a = a0, va = 0, x = x0, y = y0, vx = 0, vy = 0, libre = false, choc = 0, xChoc = x0;
+  let a = a0, va = 0, x = x0, y = y0, vx = 0, vy = 0, libre = false, choc = 0, xChoc = x0, pose = null;
   const coin = () => [Math.cos(a) * px - Math.sin(a) * py, Math.sin(a) * px + Math.cos(a) * py];
   const [cx, cy] = coin(), X = x0 + cx, Y = y0 + cy;                                                    // point d'accroche
   for (let t = 0; t < 4; t += dt) {
@@ -478,11 +729,11 @@ function chute(w, h, x0, y0, a0, cote, sol, g) {
     } else {
       vy += g * dt; x += vx * dt; y += vy * dt; a += va * dt;
       const s = Math.sin(a), c = Math.cos(a), bas = y + (Math.abs(s) * w + Math.abs(c) * h) / 2;
-      if (!choc && bas > sol) { choc = t; xChoc = x + (s * c > 0 ? 1 : -1) * (Math.abs(c) * w - Math.abs(s) * h) / 2; y -= bas - sol; vy *= -.36; vx *= .6; va = -va * .6 - cote * hasard(.3, 1); }
+      if (!choc && bas > sol) { choc = t; xChoc = x + (s * c > 0 ? 1 : -1) * (Math.abs(c) * w - Math.abs(s) * h) / 2; y -= bas - sol; pose = { dx: x - x0, dy: y - y0, a }; vy *= -.36; vx *= .6; va = -va * .6 - cote * hasard(.3, 1); }
       if (choc && y - (Math.abs(s) * w + Math.abs(c) * h) / 2 > sol + 40) break;
     }
   }
-  return { pos, choc, xChoc, duree: pos.length * dt };
+  return { pos, choc, pose, xChoc, duree: pos.length * dt };
 }
 function faitTomber() {
   const reste = cartes.filter(c => !c.tombee);
@@ -671,7 +922,7 @@ function finale() {
   prep.textContent = 'à'; prep.style.width = '';
   mot.className = ''; mot.style.color = ''; mot.textContent = ''; lettres = [];
   const dore = document.createElement('span'); dore.id = 'dore'; dore.textContent = 'Grasse'; mot.append(dore); lieu.dataset.texte = 'à Grasse';
-  classe(titre, 'final', true);
+  classe(titre, 'final', true); classe(scene, 'sombre', true);
   cartes = cartesGrasse || creeCartes(PHOTOS_GRASSE, 'grasse');
   distribue(cartes, 85); son.envol();
   bloc.animate([{ transform: 'scale(1.35)' }, { transform: 'scale(.96)', offset: .5 }, { transform: 'scale(1)' }], { duration: 850, easing: 'cubic-bezier(.2,.8,.3,1)' });
@@ -723,7 +974,8 @@ const suivi = p => { prevus++; return p.then(v => { faits++; jauge.style.transfo
 const ordre = [...new Set([0, 24, 12, 30, 6, 18, ...images.keys()])];
 const toutPret = Promise.all([
   ...ordre.map(i => suivi(charge(`img/cadeau/${String(i).padStart(2, '0')}.webp`, true).then(im => { images[i] = im; }))),
-  suivi(charge('img/cadeau/reflet.webp', true).then(im => { reflet = im; })),
+  suivi(charge('img/cadeau/reflet.webp', true).then(im => { reflet = im; })), suivi(charge('img/cadeau/corps.webp', true).then(im => { corps = im; })),
+  suivi(charge('img/quiz/plume.webp', true).then(im => { plumeImg = im; })), ...[0, 1].map(i => suivi(charge('img/quiz/aile.webp', false).then(im => { ailes[i] = im; }))),
   ...Object.keys(PLANCHES).map(k => suivi(charge(`img/cadeau/${k}.webp`, true).then(im => { PLANCHES[k].img = im; }))),
   ...['400 20px', '900 20px', 'italic 500 20px'].map(f => suivi(document.fonts && document.fonts.load ? document.fonts.load(`${f} "Playfair"`, 'Séjour').catch(() => {}) : Promise.resolve())),
 ]);
@@ -751,7 +1003,7 @@ function demarre() {
   }
   classe(accueil, 'fini', true); plusTard(700, () => accueil.remove());
   passe('cadeau'); boite.visible = true; aRedimensionner = true; son.apparition();
-  plusTard(1500, () => { if (clics === 0) classe(invite, 'vu', true); });
+  plusTard(1500, () => { if (clics === 0 && rangCadeau === 0) classe(invite, 'vu', true); });
 }
 
 // Le glissement vers le haut cache les barres de Safari ; on verrouille quand il est terminé
@@ -768,21 +1020,22 @@ function boucle(t) {
   if (aRedimensionner) { aRedimensionner = false; fx.ajuste(boite.visible ? 3 : 2); fond.ajuste(boite.visible ? 1.5 : 2); fx.sale = fond.sale = true; }
   fond.efface(); fx.efface();
   dessineLucioles(fond, dt, horloge);
-  if (boite.visible) { bougeBoite(dt); dessineBoite(); }
+  if (boite.visible) { bougeBoite(dt); dessineBoite(); dessineOrbe(dt); }
   if (etat === 'fin') pluie(dt);
   bougeMot(dt);
   fond.avance(dt); fond.dessine(); fx.avance(dt); fx.dessine();
 }
 mesure(); requestAnimationFrame(boucle);
 
-/* ---------- Raccourcis pour tester : #grece  #secoue  #grasse ---------- */
+/* ---------- Raccourcis pour tester : #quiz1  #quiz2  #quiz3  #grece  #secoue  #grasse ---------- */
 const raccourci = location.hash.slice(1);
-if (['grece', 'secoue', 'grasse'].includes(raccourci)) {
+if (['quiz1', 'quiz2', 'quiz3', 'grece', 'secoue', 'grasse'].includes(raccourci)) {
   commence = true; classe(racine, 'verrou', true); mesure(); accueil.remove();
   etat = 'raccourci';
   toutPret.then(() => {
+    if (/^quiz/.test(raccourci)) { rangCadeau = raccourci[4] - 1; clics = APPUIS_PAR_CADEAU; Object.assign(boite, { visible: true, montre: 1, o: 1 }); aRedimensionner = true; passe('ouverture'); plusTard(300, decapsule); }
     if (raccourci === 'grece') partir();
-    if (raccourci === 'secoue') { classe(scene, 'parti', true); classe(placeBouton, 'vu', true); appuisBouton = 1; passe('voyage'); }
+    if (raccourci === 'secoue') { classe(scene, 'parti', true); classe(scene, 'sombre', true); classe(placeBouton, 'vu', true); appuisBouton = 1; passe('voyage'); }
     if (raccourci === 'grasse') { classe(scene, 'parti', true); finale(); }
   });
 }
